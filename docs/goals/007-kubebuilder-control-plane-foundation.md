@@ -1,6 +1,6 @@
 # Goal007 — Kubebuilder 控制面基础与 VPPService 资源模型
 
-> 状态：已授权实施，尚未实现。2026-11-30。前置：v0.1.0 封版；总体设计见 [v0.2 架构](../architecture-v0.2.md)。仅执行本 Goal，不创建或实现 Goal008/009。
+> 状态：开发中，已有实现和测试候选，尚未通过完整 CI 或独立验收。2026-11-30。前置：v0.1.0 封版；总体设计见 [v0.2 架构](../architecture-v0.2.md)。仅执行本 Goal，不创建或实现 Goal008/009。
 
 ## 1. 背景和学习目标
 现有 client-go Controller 用 cap=1 signal + 全量协调。引入标准 Kubebuilder/controller-runtime，理解 Manager/Cache/Indexer/WorkQueue、事件映射、CRD/schema/status、资源所有权和冲突恢复。保留原有 VPP 业务与证据；本阶段不执行实际 GoVPP 写入。

@@ -63,4 +63,4 @@ Goal009 单逻辑网关 Deployment，单活 replica、Recreate、固定节点、
 - Goal008（规划，未授权实施）：scoped diff、持久连接、cache epoch、Finalizer、恢复和独立 software VPP E2E。
 - Goal009（规划，未授权实施）：容器化、RBAC、单活部署/重启/故障注入、双节点回归、规模基准、v0.2 封版评审。
 
-每 Goal 由 Codex 实施、记录真实证据，ChatGPT 审查后才批准下一 Goal。控制面 1k/10k/100k 基准使用独立模拟地址模型（当前 /16 不足十万独占 VIP），报告对象数、事件率、去重、收敛 P50/P95/P99、内存、队列及写调用；区分 fake 与真实 API 测试。真实 VPP TAP 只报告实测规模，保留 Goal006 的限定 IPv4 ingress feature 与 CNAT 候选补丁局限，禁止称硬件线速、十万真实 VIP 或普适修复。
+每 Goal 由 ChatGPT 开发、修复并记录开发验证证据；Codex 独立验收且不修改业务实现，ChatGPT 根据验收结论决定下一 Goal。控制面 1k/10k/100k 基准使用独立模拟地址模型（当前 /16 不足十万独占 VIP），报告对象数、事件率、去重、收敛 P50/P95/P99、内存、队列及写调用；区分 fake 与真实 API 测试。真实 VPP TAP 只报告实测规模，保留 Goal006 的限定 IPv4 ingress feature 与 CNAT 候选补丁局限，禁止称硬件线速、十万真实 VIP 或普适修复。

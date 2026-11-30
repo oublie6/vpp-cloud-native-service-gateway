@@ -39,7 +39,7 @@ Goal006  ✅ ChatGPT 附条件验收：仅独立 VPP + IPv4 TAP + 显式 cnat-in
 
 - 减少 Goal 数量；
 - 每个 Goal 内部分 Stage；
-- Codex 不一次性把整个大 Goal 黑盒做完；
+- ChatGPT 按明确的 Stage 开发，Codex 仅独立验收；
 - 每完成一个关键 Stage，由 ChatGPT 结合代码、trace、counter 和源码进行机制讲解；
 - 用户理解当前 Stage 后再继续下一 Stage；
 - 工程实现必须服务于学习，而不是只追求“功能跑通”。
@@ -59,7 +59,7 @@ Goal006  ✅ ChatGPT 附条件验收：仅独立 VPP + IPv4 TAP + 显式 cnat-in
 
 规则：
 
-- Codex 只能执行当前明确指定的 Goal / Stage；
+- ChatGPT 只能开发当前明确授权的 Goal / Stage；Codex 仅执行其独立验收任务；
 - Goal006 的 Stage A→D 已完成工程和附条件验收；历史执行授权不代表封版后可自行继续开发；2026-11-30 新授权仅限 Goal007 Stage A→D。
 - 没有真实运行证据，不得把 Stage 或 Goal 标记为完成；
 - 版本、API 和安装方式以当前官方文档及实际环境为准；

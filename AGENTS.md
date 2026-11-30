@@ -545,7 +545,7 @@ Codex **仅被授权**围绕 Goal006 Stage A→D 完成遗留收尾，并可连�
 
 用户已批准 [v0.2 总体设计](docs/architecture-v0.2.md) 和启动 [Goal007](docs/goals/007-kubebuilder-control-plane-foundation.md)。本节仅覆盖第20节“无待开发 Goal”和禁止新建 Goal007 的历史执行限制；v0.1 归档、所有既有证据、正式资料优先、Git 与宿主网络安全要求继续有效。release/v0.1.0 不得移动或修改。
 
-Codex 仅可按 Goal007 Stage A→D 连续实施框架/CRD/双 Controller/索引/资源归属/测试及文档；必须使用 fake/recording planner，不接入真实 VPP，不部署到真实集群，不修改 VPP plugin、网络或 live 实例。保留旧 Agent；不得双写。Goal008/009 仅为规划，必须在 ChatGPT 验收和新的执行授权后开始。记录真实证据，不得将设计、模拟测试或 RPC 未执行标为真实数据面成功。当前状态：Goal007 已授权、待实施、待验收。
+ChatGPT 按 Goal007 Stage A→D 连续实施框架/CRD/双 Controller/索引/资源归属/测试及文档；Codex 仅独立验收；必须使用 fake/recording planner，不接入真实 VPP，不部署到真实集群，不修改 VPP plugin、网络或 live 实例。保留旧 Agent；不得双写。Goal008/009 仅为规划，必须在 ChatGPT 验收和新的执行授权后开始。记录真实证据，不得将设计、模拟测试或 RPC 未执行标为真实数据面成功。当前状态：Goal007 已授权、开发中、待独立验收。
 
 ## 22. 2026-11-30 工作流修正（用户明确要求）
 
