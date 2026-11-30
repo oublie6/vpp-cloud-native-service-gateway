@@ -36,11 +36,11 @@ type VPPServiceSpec struct {
 }
 
 type VPPServiceStatus struct {
-	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
+	ObservedGeneration int64     `json:"observedGeneration,omitempty"`
 	ServiceUID         types.UID `json:"serviceUID,omitempty"`
-	DesiredHash        string `json:"desiredHash,omitempty"`
-	AppliedHash        string `json:"appliedHash,omitempty"`
-	BackendCount       int32 `json:"backendCount,omitempty"`
+	DesiredHash        string    `json:"desiredHash,omitempty"`
+	AppliedHash        string    `json:"appliedHash,omitempty"`
+	BackendCount       int32     `json:"backendCount,omitempty"`
 	// +listType=map
 	// +listMapKey=type
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
