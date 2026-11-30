@@ -29,3 +29,7 @@ ChatGPT 开发、Codex 仅独立验收。当前已提交首批 scaffold、API/CR
 
 ## 5. ChatGPT 验收
 待开发完成与 Codex 独立验收；当前无通过结论。
+
+## 6. Round 1 修复
+
+独立报告 [acceptance-round1](../../results/goal007/acceptance-round1.md) 保留 FAIL。已编写 G007-01～03 修复及回归，须新候选 CI 与 Round 2 独立验收，不能用旧 CI 证明新代码。

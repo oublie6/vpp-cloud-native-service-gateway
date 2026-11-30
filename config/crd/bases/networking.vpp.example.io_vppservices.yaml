@@ -159,6 +159,9 @@ spec:
         required:
         - spec
         type: object
+    selectableFields:
+    - jsonPath: .spec.serviceRef.namespace
+    - jsonPath: .spec.serviceRef.name
     served: true
     storage: true
     subresources:

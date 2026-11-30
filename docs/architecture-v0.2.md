@@ -64,3 +64,11 @@ Goal009 单逻辑网关 Deployment，单活 replica、Recreate、固定节点、
 - Goal009（规划，未授权实施）：容器化、RBAC、单活部署/重启/故障注入、双节点回归、规模基准、v0.2 封版评审。
 
 每 Goal 由 ChatGPT 开发、修复并记录开发验证证据；Codex 独立验收且不修改业务实现，ChatGPT 根据验收结论决定下一 Goal。控制面 1k/10k/100k 基准使用独立模拟地址模型（当前 /16 不足十万独占 VIP），报告对象数、事件率、去重、收敛 P50/P95/P99、内存、队列及写调用；区分 fake 与真实 API 测试。真实 VPP TAP 只报告实测规模，保留 Goal006 的限定 IPv4 ingress feature 与 CNAT 候选补丁局限，禁止称硬件线速、十万真实 VIP 或普适修复。
+
+## 8. Round 1 缺陷修复设计（2026-11-30）
+
+G007-01：任何明确 Service owner 必须 v1/Name/UID 与目标一致；多 owner 有任一冲突即排除，保留无 Service owner 的手动/自定义 EndpointSlice，跳过正在删除的 slice。手动 EndpointSlice 的信任依赖 namespace RBAC，不是租户隔离保证。共享 BuildDesired 修复同时覆盖旧 Agent（v0.1 归档不变）。
+
+G007-02：Native 回收及切换改用 API Server 对不可变 spec.serviceRef.namespace/name 的 CRD selectableFields 查询（Kubernetes 1.36），分页、有界每页；不是将 informer 自定义 index 发给 API Server。仅 opt-in Service 的 add/delete/update（包含移除 annotation 的 old/new）及生成 CR 事件进入 Native queue，普通 Service 不永久 requeue。Leader-only 低频直接 API 分页审计（2分钟）把生成 CR 的来源 Service key 发入同一 WorkQueue，使用既有直接读及 UID/RV precondition 回收。没有跨对象事务，短暂竞争依赖后续协调；不宣称服务端字段查询 O(1)。
+
+G007-03：可选 config/leader-election overlay 提供 vpp-system SA/RoleBinding、最小 namespaced Lease 权限及既有 ClusterRole 绑定；明确 election namespace。未执行真实部署，Goal009 负责 HA 及实际数据面。

@@ -21,9 +21,13 @@ func run() error {
 	namespaces := flag.String("allowed-namespaces", "", "comma-separated opt-in namespaces; default denies native annotations")
 	workers := flag.Int("workers", 4, "maximum concurrent reconciles per controller")
 	leader := flag.Bool("leader-elect", false, "enable Kubernetes Lease election")
+	leaderNamespace := flag.String("leader-election-namespace", "vpp-system", "namespace containing the election Lease and RoleBinding")
 	health := flag.String("health-probe-bind-address", ":8081", "health probe address")
 	metrics := flag.String("metrics-bind-address", "0", "metrics listener; disabled by default")
 	flag.Parse()
+	if *leader && strings.TrimSpace(*leaderNamespace) == "" {
+		return fmt.Errorf("leader-election-namespace must not be empty")
+	}
 	if *workers < 1 || *workers > 64 {
 		return fmt.Errorf("workers must be in [1,64]")
 	}
@@ -40,11 +44,12 @@ func run() error {
 		return err
 	}
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
-		Scheme:                 scheme,
-		Metrics:                metricsserver.Options{BindAddress: *metrics},
-		HealthProbeBindAddress: *health,
-		LeaderElection:         *leader,
-		LeaderElectionID:       "vpp-operator.networking.vpp.example.io",
+		Scheme:                  scheme,
+		Metrics:                 metricsserver.Options{BindAddress: *metrics},
+		HealthProbeBindAddress:  *health,
+		LeaderElection:          *leader,
+		LeaderElectionID:        "vpp-operator.networking.vpp.example.io",
+		LeaderElectionNamespace: *leaderNamespace,
 	})
 	if err != nil {
 		return err

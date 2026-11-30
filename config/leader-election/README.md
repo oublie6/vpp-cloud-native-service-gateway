@@ -1,0 +1,3 @@
+# Optional Goal007 planning-only identity and election permissions
+
+`kubectl kustomize config/leader-election` renders the base CRD/ClusterRole plus a dedicated namespace, ServiceAccount, bindings and namespace-scoped Lease Role. It does not start an operator or connect to VPP. Do not install into an existing cluster as part of Goal007. The operator uses `--leader-elect --leader-election-namespace=vpp-system`; other namespaces require an equivalent local Role and binding. Create permission cannot be limited by resourceNames; get/update are limited to the named Lease. No cluster-wide Lease grant. Goal009 owns actual deployment and failover validation.

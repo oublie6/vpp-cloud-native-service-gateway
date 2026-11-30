@@ -34,15 +34,18 @@ jobs:
         run: |
           go install sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.24.1
           export KUBEBUILDER_ASSETS="$(setup-envtest use -p path 1.36.2)"
-          go test -count=1 -v ./internal/controller
-          go test -count=1 -race ./internal/controller
+          go test -count=1 -v ./internal/controller ./results/goal007/acceptance
+          go test -count=1 -race ./internal/controller ./results/goal007/acceptance
       - name: Goal007 generated artifacts
         run: |
           make generate manifests
           git diff -- api config/crd
           git diff --exit-code -- api config/crd
       - name: Goal007 Kustomize render
-        run: kubectl kustomize config/default > /tmp/vpp-goal007-render.yaml
+        run: |
+          kubectl kustomize config/default > /tmp/vpp-goal007-render.yaml
+          kubectl kustomize config/leader-election > /tmp/vpp-goal007-election-render.yaml
+          git diff --check
       - name: Shell syntax
         run: bash -n scripts/goal001/*.sh scripts/goal002/*.sh scripts/goal003/*.sh scripts/goal004/*.sh scripts/goal005/*.sh scripts/goal006/*.sh
       - name: Python syntax

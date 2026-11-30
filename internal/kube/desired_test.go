@@ -70,3 +70,29 @@ func TestBuildDesiredRejectsKubeProxyVIPConflict(t *testing.T) {
 }
 
 func ptrProtocol(v corev1.Protocol) *corev1.Protocol { return &v }
+
+func TestEndpointSliceOwnerIdentity(t *testing.T) {
+	svc := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "target", UID: "uid-target"}}
+	matching := metav1.OwnerReference{APIVersion: "v1", Kind: "Service", Name: "target", UID: "uid-target"}
+	foreign := metav1.OwnerReference{APIVersion: "v1", Kind: "Service", Name: "foreign", UID: "uid-foreign"}
+	for _, tc := range []struct {
+		name    string
+		owners  []metav1.OwnerReference
+		invalid bool
+	}{
+		{name: "manual"},
+		{name: "matching", owners: []metav1.OwnerReference{matching}},
+		{name: "foreign", owners: []metav1.OwnerReference{foreign}, invalid: true},
+		{name: "same name old UID", owners: []metav1.OwnerReference{{APIVersion: "v1", Kind: "Service", Name: "target", UID: "old"}}, invalid: true},
+		{name: "wrong API version", owners: []metav1.OwnerReference{{APIVersion: "other/v1", Kind: "Service", Name: "target", UID: "uid-target"}}, invalid: true},
+		{name: "multiple conflicting owners", owners: []metav1.OwnerReference{matching, foreign}, invalid: true},
+		{name: "custom owner", owners: []metav1.OwnerReference{{APIVersion: "example.io/v1", Kind: "CustomEndpoint", Name: "custom", UID: "custom-uid"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			slice := &discoveryv1.EndpointSlice{ObjectMeta: metav1.ObjectMeta{OwnerReferences: tc.owners}}
+			if got := hasMismatchedServiceOwner(slice, svc); got != tc.invalid {
+				t.Fatalf("mismatch=%v, want %v", got, tc.invalid)
+			}
+		})
+	}
+}

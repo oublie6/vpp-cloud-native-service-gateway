@@ -15,3 +15,7 @@
 ## 生成物修复与异常场景补强
 
 5242fe54 / [CI 46343732706](https://github.com/oublie6/vpp-cloud-native-service-gateway/actions/runs/46343732706)：模块图、Go format、go test、go vet、envtest 1.36.2、race 均 PASS；TestManagerIntegration 7.25s，A/B 各3次 plan。controller-gen v0.21.0 成功运行，但生成物 diff 导致 FAIL，shell/python 被跳过。83eb9882 精确应用该 CI 的 DeepCopy 与 CRD 生成 diff（生成 blob 前缀 9931937 / 8a74184）。进一步修复 planner 失败时的 Planned 状态、CR status-only 触发及重复 Create RPC；增加真实 API 并发申请、显式资源 UID 重建、非法资源、失败重试、无变化事件测试与 Kustomize render CI。新增用例待 CI 实际执行，尚无最终 PASS。Goal007 无设备写入，未实施 Goal008/009。
+
+## Round 1 FAIL 后修复
+
+基线 4abd75b3；保留原独立报告。G007-01 严格 Service owner API/name/UID 和删除状态过滤；G007-02 CRD 服务端字段选择器、Native 热路径直接归属查询、leader-only 分页 orphan audit；G007-03 明确 election namespace、独立命名空间 RBAC overlay。复现探针转换为正确性回归并加入固定 envtest/race CI。生成物 marker 与 YAML 同步，实际生成器一致性及测试尚待本轮 CI。无真实 VPP 操作。

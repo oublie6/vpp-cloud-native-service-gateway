@@ -1,0 +1,16 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vpp-operator-leader-election
+  namespace: vpp-system
+rules:
+- apiGroups: [coordination.k8s.io]
+  resources: [leases]
+  verbs: [create]
+- apiGroups: [coordination.k8s.io]
+  resources: [leases]
+  resourceNames: [vpp-operator.networking.vpp.example.io]
+  verbs: [get, update]
+- apiGroups: [""]
+  resources: [events]
+  verbs: [create, patch, update]

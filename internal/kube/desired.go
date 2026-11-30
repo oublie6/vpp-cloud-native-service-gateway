@@ -16,7 +16,7 @@ const VIPAnnotation = "vpp-gateway.example/test-vip"
 func BuildDesired(services []*corev1.Service, slices []*discoveryv1.EndpointSlice) ([]service.Service, error) {
 	byService := make(map[string][]*discoveryv1.EndpointSlice)
 	for _, slice := range slices {
-		if slice.AddressType != discoveryv1.AddressTypeIPv4 {
+		if slice.AddressType != discoveryv1.AddressTypeIPv4 || !slice.DeletionTimestamp.IsZero() {
 			continue
 		}
 		name := slice.Labels[discoveryv1.LabelServiceName]
@@ -133,7 +133,8 @@ func matchPort(ports []discoveryv1.EndpointPort, target corev1.ServicePort) (uin
 
 func hasMismatchedServiceOwner(slice *discoveryv1.EndpointSlice, svc *corev1.Service) bool {
 	for _, owner := range slice.OwnerReferences {
-		if owner.Kind == "Service" && owner.Name == svc.Name && owner.UID != svc.UID {
+		// Ownerless/manual slices are supported. Any explicit Service owner must match.
+		if owner.Kind == "Service" && (owner.APIVersion != "v1" || owner.Name != svc.Name || owner.UID != svc.UID || owner.UID == "") {
 			return true
 		}
 	}

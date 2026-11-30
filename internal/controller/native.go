@@ -14,9 +14,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+	"sigs.k8s.io/controller-runtime/pkg/source"
 )
 
 type NativeServiceReconciler struct {
@@ -25,14 +27,36 @@ type NativeServiceReconciler struct {
 	AllowedNamespaces map[string]bool
 }
 
+const (
+	SourceNamespaceField = "spec.serviceRef.namespace"
+	SourceNameField      = "spec.serviceRef.name"
+)
+
 func (r *NativeServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int) error {
+	auditEvents := make(chan event.GenericEvent, 128)
+	audit := &orphanAudit{reader: r.APIReader, events: auditEvents, interval: 2 * time.Minute}
+	if err := mgr.Add(audit); err != nil {
+		return err
+	}
+	optedIn := func(obj client.Object) bool {
+		return obj != nil && obj.GetAnnotations()[kube.VIPAnnotation] != ""
+	}
+	mapGenerated := handler.EnqueueRequestsFromMapFunc(func(_ context.Context, obj client.Object) []reconcile.Request {
+		v := obj.(*network.VPPService)
+		if v.Spec.SourceUID == "" {
+			return nil
+		}
+		return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: v.Spec.ServiceRef.Namespace, Name: v.Spec.ServiceRef.Name}}}
+	})
 	return ctrl.NewControllerManagedBy(mgr).
 		Named("native-service").
-		For(&corev1.Service{}).
-		Watches(&network.VPPService{}, handler.EnqueueRequestsFromMapFunc(func(_ context.Context, obj client.Object) []reconcile.Request {
-			v := obj.(*network.VPPService)
-			return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: v.Spec.ServiceRef.Namespace, Name: v.Spec.ServiceRef.Name}}}
-		}), builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&corev1.Service{}, builder.WithPredicates(predicate.Funcs{
+			CreateFunc: func(e event.CreateEvent) bool { return optedIn(e.Object) },
+			DeleteFunc: func(e event.DeleteEvent) bool { return optedIn(e.Object) },
+			UpdateFunc: func(e event.UpdateEvent) bool { return optedIn(e.ObjectOld) || optedIn(e.ObjectNew) },
+		})).
+		Watches(&network.VPPService{}, mapGenerated, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		WatchesRawSource(source.Channel(auditEvents, mapGenerated)).
 		WithOptions(controller.Options{MaxConcurrentReconciles: workers}).
 		Complete(r)
 }
@@ -53,11 +77,13 @@ func (r *NativeServiceReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 			}
 		}
 	}
-	var resources network.VPPServiceList
-	if err := r.List(ctx, &resources, client.MatchingFields{ServiceRefIndex: refKey(req.Namespace, req.Name)}); err != nil {
-		return ctrl.Result{}, err
+	// The immutable CRD fields are selectable at the API server. Do not use an
+	// informer miss to conclude that the old VIP has been released.
+	resources, errList := listSourceResources(ctx, r.APIReader, req.NamespacedName)
+	if errList != nil {
+		return ctrl.Result{}, errList
 	}
-	for _, item := range resources.Items {
+	for _, item := range resources {
 		if item.Spec.SourceUID == "" {
 			continue
 		}

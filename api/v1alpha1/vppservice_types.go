@@ -49,6 +49,8 @@ type VPPServiceStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:scope=Cluster,shortName=vpps
 // +kubebuilder:subresource:status
+// +kubebuilder:selectablefield:JSONPath=".spec.serviceRef.namespace"
+// +kubebuilder:selectablefield:JSONPath=".spec.serviceRef.name"
 type VPPService struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
