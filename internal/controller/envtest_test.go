@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -11,12 +12,15 @@ import (
 	network "github.com/oublie6/vpp-cloud-native-service-gateway/api/v1alpha1"
 	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/kube"
 	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/service"
+	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/yaml"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -370,5 +374,168 @@ func TestManagerIntegration(t *testing.T) {
 	if planner.count(nameB) != beforeDuplicate {
 		t.Fatal("unchanged desired state was replanned")
 	}
+	// Both native claimants are processed by separate WorkQueue workers.
+	// On release, only the remaining claimant can own the canonical CR.
+	c1 := createService("claim-one", "198.19.0.70")
+	c2 := createService("claim-two", "198.19.0.70")
+	claimKey := client.ObjectKey{Name: "vip-198-19-0-70"}
+	var claim network.VPPService
+	eventually(t, func() (bool, error) {
+		if err := api.Get(ctx, claimKey, &claim); err != nil {
+			return false, err
+		}
+		return meta.IsStatusConditionTrue(claim.Status.Conditions, "Planned"), nil
+	})
+	winner, loser := c1, c2
+	if claim.Spec.SourceUID == c2.UID {
+		winner, loser = c2, c1
+	} else if claim.Spec.SourceUID != c1.UID {
+		t.Fatal("unexpected winner identity")
+	}
+	if err := api.Get(ctx, client.ObjectKeyFromObject(winner), winner); err != nil {
+		t.Fatal(err)
+	}
+	delete(winner.Annotations, kube.VIPAnnotation)
+	if err := api.Update(ctx, winner); err != nil {
+		t.Fatal(err)
+	}
+	// Conflict retries have a 30-second interval. This wait is specific to
+	// ownership release; no external VPP or real cluster is involved.
+	deadline := time.Now().Add(45 * time.Second)
+	for time.Now().Before(deadline) {
+		if ok, _ := read(claimKey.Name, loser, 0); ok {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if ok, err := read(claimKey.Name, loser, 0); !ok || err != nil {
+		t.Fatalf("loser did not acquire released VIP: %v", err)
+	}
+	if err := api.Get(ctx, claimKey, &claim); err != nil {
+		t.Fatal(err)
+	}
+	previousUID := claim.UID
+	if err := api.Delete(ctx, &claim); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() (bool, error) {
+		if err := api.Get(ctx, claimKey, &claim); err != nil {
+			return false, err
+		}
+		return claim.UID != previousUID && claim.Spec.SourceUID == loser.UID, nil
+	})
+	if err := api.Get(ctx, client.ObjectKeyFromObject(loser), loser); err != nil {
+		t.Fatal(err)
+	}
+	loser.Annotations[kube.VIPAnnotation] = "198.19.0.71"
+	if err := api.Update(ctx, loser); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() (bool, error) {
+		ok, err := read("vip-198-19-0-71", loser, 0)
+		if err != nil || !ok {
+			return false, err
+		}
+		var previous network.VPPService
+		return apierrors.IsNotFound(api.Get(ctx, claimKey, &previous)), nil
+	})
+
+	// Native annotation is denied by default outside the configured namespace.
+	denied := &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "denied", Annotations: map[string]string{kube.VIPAnnotation: "198.19.0.72"}},
+		Spec:       corev1.ServiceSpec{Ports: []corev1.ServicePort{{Port: 8080}}},
+	}
+	if err := api.Create(ctx, denied); err != nil {
+		t.Fatal(err)
+	}
+	// Trigger the normal API/queue path using a generated orphan.
+	deniedCR := &network.VPPService{
+		ObjectMeta: metav1.ObjectMeta{Name: "vip-198-19-0-72"},
+		Spec: network.VPPServiceSpec{
+			VIP:          "198.19.0.72",
+			ServiceRef:   network.ServiceReference{Namespace: "default", Name: "denied"},
+			SourceUID:    denied.UID,
+			LoadBalancer: network.LoadBalancerSpec{Algorithm: "Maglev"},
+		},
+	}
+	if err := api.Create(ctx, deniedCR); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() (bool, error) {
+		var got network.VPPService
+		err := api.Get(ctx, client.ObjectKeyFromObject(deniedCR), &got)
+		return apierrors.IsNotFound(err), client.IgnoreNotFound(err)
+	})
+	if planner.count(deniedCR.Name) != 0 {
+		t.Fatal("unauthorized native resource reached planner")
+	}
+
+	t.Run("ScopedLeasePermissions", func(t *testing.T) {
+		testScopedLeasePermissions(t, ctx, env, api, scheme)
+	})
 	t.Logf("actual API and manager: A plans=%d B plans=%d", planner.count(nameA), planner.count(nameB))
+}
+
+func testScopedLeasePermissions(t *testing.T, ctx context.Context, env *envtest.Environment, api client.Client, scheme *runtime.Scheme) {
+	t.Helper()
+	for _, item := range []struct {
+		path string
+		obj  client.Object
+	}{
+		{"namespace.yaml", &corev1.Namespace{}},
+		{"service_account.yaml", &corev1.ServiceAccount{}},
+		{"role.yaml", &rbacv1.Role{}},
+		{"role_binding.yaml", &rbacv1.RoleBinding{}},
+	} {
+		data, err := os.ReadFile("../../config/leader-election/" + item.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := yaml.NewYAMLOrJSONDecoder(bytes.NewReader(data), 4096).Decode(item.obj); err != nil {
+			t.Fatal(err)
+		}
+		if err := api.Create(ctx, item.obj); err != nil {
+			t.Fatal(err)
+		}
+	}
+	user, err := env.AddUser(envtest.User{
+		Name:   "system:serviceaccount:vpp-system:vpp-operator",
+		Groups: []string{"system:serviceaccounts", "system:serviceaccounts:vpp-system", "system:authenticated"},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restricted, err := client.New(user.Config(), client.Options{Scheme: scheme})
+	if err != nil {
+		t.Fatal(err)
+	}
+	holder := "goal007-test"
+	lease := &coordinationv1.Lease{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "vpp-system", Name: "vpp-operator.networking.vpp.example.io"},
+		Spec:       coordinationv1.LeaseSpec{HolderIdentity: &holder},
+	}
+	eventually(t, func() (bool, error) {
+		err := restricted.Create(ctx, lease)
+		return err == nil || apierrors.IsAlreadyExists(err), nil
+	})
+	key := client.ObjectKeyFromObject(lease)
+	if err := restricted.Get(ctx, key, lease); err != nil {
+		t.Fatal(err)
+	}
+	holder = "goal007-renewed"
+	lease.Spec.HolderIdentity = &holder
+	if err := restricted.Update(ctx, lease); err != nil {
+		t.Fatal(err)
+	}
+	if err := restricted.Get(ctx, key, lease); err != nil || lease.Spec.HolderIdentity == nil || *lease.Spec.HolderIdentity != holder {
+		t.Fatalf("Lease renewal not observed: %v", err)
+	}
+	other := &coordinationv1.Lease{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: key.Name}}
+	if err := restricted.Create(ctx, other); !apierrors.IsForbidden(err) {
+		t.Fatalf("expected cross-namespace lease create forbidden, got %v", err)
+	}
+	if err := restricted.Get(ctx, client.ObjectKey{Namespace: "vpp-system", Name: "another-lease"}, &coordinationv1.Lease{}); !apierrors.IsForbidden(err) {
+		t.Fatalf("expected unrelated lease get forbidden, got %v", err)
+	}
+	t.Log("scoped Lease create/get/update authorized; cross-namespace create and unrelated get denied")
 }

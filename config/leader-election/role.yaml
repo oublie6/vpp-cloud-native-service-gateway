@@ -11,6 +11,6 @@ rules:
   resources: [leases]
   resourceNames: [vpp-operator.networking.vpp.example.io]
   verbs: [get, update]
-- apiGroups: [""]
+- apiGroups: ["", events.k8s.io]
   resources: [events]
   verbs: [create, patch, update]
