@@ -543,3 +543,11 @@ Codex **仅被授权**围绕 Goal006 Stage A→D 完成遗留收尾，并可连�
 - Codex 在未来学习/讲解任务中只能执行只读源码查阅、文档整理和无需网络变更的分析；修改代码、运行破坏性集成测试或维护补丁均需用户新的明确授权，且必须先阅读封版限制与本节。
 - Goal006 一行 CNAT 补丁依赖显式 `cnat-input-ip4`；未覆盖 IPv6、任意 ingress、长期 Session aging/scanner 或生产级并发。不得夸大实验范围或性能结论。
 - 归档快照、证据、CI、实验安全与后续学习路线，详见 `docs/RELEASE-v0.1.0.md`。
+
+---
+
+## 21. 2026-11-30 当前执行授权：v0.2 / Goal007（覆盖旧执行状态）
+
+用户已批准 [v0.2 总体设计](docs/architecture-v0.2.md) 和启动 [Goal007](docs/goals/007-kubebuilder-control-plane-foundation.md)。本节仅覆盖第20节“无待开发 Goal”和禁止新建 Goal007 的历史执行限制；v0.1 归档、所有既有证据、正式资料优先、Git 与宿主网络安全要求继续有效。release/v0.1.0 不得移动或修改。
+
+Codex 仅可按 Goal007 Stage A→D 连续实施框架/CRD/双 Controller/索引/资源归属/测试及文档；必须使用 fake/recording planner，不接入真实 VPP，不部署到真实集群，不修改 VPP plugin、网络或 live 实例。保留旧 Agent；不得双写。Goal008/009 仅为规划，必须在 ChatGPT 验收和新的执行授权后开始。记录真实证据，不得将设计、模拟测试或 RPC 未执行标为真实数据面成功。当前状态：Goal007 已授权、待实施、待验收。

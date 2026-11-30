@@ -2,7 +2,13 @@
 
 本目录保存项目各阶段 Goal、Codex 实现记录和 ChatGPT 验收结论。
 
-当前状态（2026-10-16：**v0.1.0 实验/学习版已封版**）：
+当前状态（2026-11-30）：**v0.2 云原生控制面专项已授权**。见 [总体设计](../architecture-v0.2.md)。
+
+- [Goal007 — Kubebuilder 控制面基础](007-kubebuilder-control-plane-foundation.md)：已授权，待实施/验收。
+- Goal008 — 增量数据面协调与可靠性：规划，未授权。
+- Goal009 — 部署、故障注入及规模测试：规划，未授权。
+
+以下为 v0.1.0 实验/学习版封版历史（2026-10-16）：
 
 ~~~text
 Goal001  ✅ 正式验收通过
@@ -13,7 +19,7 @@ Goal005  ✅ 功能审查通过；Goal006 已完成故障注入回滚加固
 Goal006  ✅ ChatGPT 附条件验收：仅独立 VPP + IPv4 TAP + 显式 cnat-input-ip4
 ~~~
 
-**没有当前待开发 Goal。** [封版记录](../RELEASE-v0.1.0.md)；[版本归档分支](https://github.com/oublie6/vpp-cloud-native-service-gateway/tree/release/v0.1.0)（不是 Git tag）；[Goal006 最终验收](006-cnat-multiworker-hardening-and-release.md)；[运行证据](../../results/goal006/README.md)。
+**v0.1 无待开发 Goal，归档不变。** [封版记录](../RELEASE-v0.1.0.md)；[版本归档分支](https://github.com/oublie6/vpp-cloud-native-service-gateway/tree/release/v0.1.0)（不是 Git tag）；[Goal006 最终验收](006-cnat-multiworker-hardening-and-release.md)；[运行证据](../../results/goal006/README.md)。
 
 以上“通过”均应结合各自证据及实验边界理解；不能误认为生产级兼容性或 ChatGPT 独立服务器复跑。
 
@@ -54,7 +60,7 @@ Goal006  ✅ ChatGPT 附条件验收：仅独立 VPP + IPv4 TAP + 显式 cnat-in
 规则：
 
 - Codex 只能执行当前明确指定的 Goal / Stage；
-- Goal006 的 Stage A→D 已完成工程和附条件验收；历史执行授权不代表封版后可自行继续开发。
+- Goal006 的 Stage A→D 已完成工程和附条件验收；历史执行授权不代表封版后可自行继续开发；2026-11-30 新授权仅限 Goal007 Stage A→D。
 - 没有真实运行证据，不得把 Stage 或 Goal 标记为完成；
 - 版本、API 和安装方式以当前官方文档及实际环境为准；
 - software TAP/AF_PACKET 结果不得表述为真实 NIC / line-rate 性能；

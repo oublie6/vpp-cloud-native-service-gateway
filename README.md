@@ -2,6 +2,8 @@
 
 **项目状态：v0.1.0 实验/学习版已封版（2026-10-16）。** Goal001～006 的主要功能与证据已完成审查，Goal006 为限定 IPv4 TAP 场景的附条件验收，**不是生产级网关或已全面验证的 CNAT 修复**。详见 [封版记录](docs/RELEASE-v0.1.0.md)；固定快照见 [release/v0.1.0](https://github.com/oublie6/vpp-cloud-native-service-gateway/tree/release/v0.1.0)（归档分支，非 Git tag）。
 
+**当前开发主线（2026-11-30）：v0.2 云原生控制面专项已授权，Goal007 待实施。** [总体架构](docs/architecture-v0.2.md) · [当前 Goal007](docs/goals/007-kubebuilder-control-plane-foundation.md)。Goal008/009 仅规划；v0.1 归档不变，以下原架构与五阶段路线为历史基线。
+
 一个面向 **云原生容器网络 / 云网络数据面研发** 的 VPP / GoVPP 学习与工程项目。
 
 本仓库承接前序 `dpdk-high-speed-flow-router` 项目：前序项目负责从零理解和实现 RXQ/TXQ、mbuf、RTC、hash/LPM、multi-lcore、RCU/QSBR 等高性能数据面基础；本项目不再重复实现 packet loop，而是转向学习 **成熟工业级 dataplane 如何组织 graph、worker、FIB、adjacency、feature、service/NAT，以及 Go 控制面如何通过 Binary API 驱动 VPP**。
@@ -421,7 +423,7 @@ CNAT / forwarding
 
 ---
 
-## 11. 当前状态（2026-10-16 封版）
+## 11. 历史状态（2026-10-16 v0.1 封版）
 
 ~~~text
 DPDK High-Speed Flow Router v0.1     ✅ 已封板（独立项目）
@@ -434,7 +436,7 @@ VPP Cloud-Native Service Gateway   ✅ v0.1.0 实验/学习版封版
   Goal006  ✅ 附条件验收（独立 VPP IPv4 TAP、显式 input feature）
 ~~~
 
-**工程主线封版，不再有待执行的开发 Goal。** 以上不代表 ChatGPT 直接连接测试机独立复跑，不代表生产可用。详细交付、版本、剩余限制及维护规则见 [v0.1.0 封版记录](docs/RELEASE-v0.1.0.md)、[Goal006 最终验收](docs/goals/006-cnat-multiworker-hardening-and-release.md)、[运行证据](results/goal006/README.md)。
+**v0.1 工程主线封版，历史 Goal 不再执行。** v0.2 当前仅 Goal007 获授权，见文首。 以上不代表 ChatGPT 直接连接测试机独立复跑，不代表生产可用。详细交付、版本、剩余限制及维护规则见 [v0.1.0 封版记录](docs/RELEASE-v0.1.0.md)、[Goal006 最终验收](docs/goals/006-cnat-multiworker-hardening-and-release.md)、[运行证据](results/goal006/README.md)。
 
 
 ## Goal006：遗留稳定性问题收尾（2026-10-15）
@@ -445,7 +447,7 @@ VPP Cloud-Native Service Gateway   ✅ v0.1.0 实验/学习版封版
 
 ## 12. 2026-10-09 对话知识归档 / 新对话接续
 
-- **以下为 2026-10-09 的历史接续快照**：当时 Goal001 ✅ 已验收通过、Goal002 ⬜ 尚未启动。当前工程状态以第 11 节为准。
+- **以下为 2026-10-09 的历史接续快照**：当时 Goal001 ✅ 已验收通过、Goal002 ⬜ 尚未启动。当前工程状态以文首 v0.2 状态为准。
 - [Goal001 VPP runtime、adaptive vector activity、DPO 并发/adjacency lifetime 及完整接续笔记](docs/2026-10-09-goal001-vpp-runtime-dpo-concurrency-handoff.md)。
 - [高性能学习仓库本轮知识点与掌握程度](https://github.com/oublie6/high-performance-network-learning/blob/main/notes/2026/2026-10-09-vpp-runtime-dpo-concurrency-learning-handoff.md)。
 - 已掌握（源码对照）：VLIB graph/RTC 与 worker main-loop boundary；128-loop 双桶 vector activity；DPO slot 64-bit 原子更新；refcount、barrier 和 adjacency 的生命周期；rewrite / incomplete→complete 的同步。注意 DPO stacking 是 **LB child → adjacency parent**，并非旧对话里偶尔反用的术语。
