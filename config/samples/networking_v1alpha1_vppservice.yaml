@@ -1,0 +1,11 @@
+apiVersion: networking.vpp.example.io/v1alpha1
+kind: VPPService
+metadata:
+  name: vip-198-19-0-20
+spec:
+  vip: 198.19.0.20
+  serviceRef:
+    namespace: default
+    name: echo
+  loadBalancer:
+    algorithm: Maglev

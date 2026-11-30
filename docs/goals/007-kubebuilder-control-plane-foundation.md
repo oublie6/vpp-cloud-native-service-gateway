@@ -25,7 +25,7 @@ NativeServiceReconciler: 原生 Service annotation -> VPPService，仅做资源�
 不改 VPP/CNAT plugin、真实数据面、live VPP socket、系统网络、kube-proxy、集群安装、归档分支；不实现 Goal008 的增量设备写入、Actual State cache 和正式 Finalizer；不实现 Goal009 的部署/HA/十万规模测试。不得引入额外数据库/消息队列。旧 Agent 和新 Operator 不得同时实际写设备。不得提交 token/kubeconfig/证书/大日志。遵循 AGENTS.md 和历史封版约束。
 
 ## 4. 实施记录
-待 Codex 实施，按 Stage A→D 连续完成本 Goal；每个 Stage 保留命令、证据和限制。最后 focused commit 到 main（禁止 force push，遇冲突停止），报告 SHA、测试结果与剩余问题。不得自主创建下一 Goal。
+ChatGPT 开发、Codex 仅独立验收。当前已提交首批 scaffold、API/CRD、Native/VPPService Controller、索引及 planning-only 入口。由于本地 Go 1.23.2 且网络不可达，依赖 lock、生成物、编译及 envtest 尚待 CI 验证/补齐；不是完整候选。不得自主创建下一 Goal。
 
 ## 5. ChatGPT 验收
-待实现及真实证据审查。当前无通过结论。
+待开发完成与 Codex 独立验收；当前无通过结论。

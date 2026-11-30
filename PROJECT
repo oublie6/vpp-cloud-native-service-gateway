@@ -1,0 +1,16 @@
+domain: vpp.example.io
+layout:
+- go.kubebuilder.io/v4
+projectName: vpp-cloud-native-service-gateway
+repo: github.com/oublie6/vpp-cloud-native-service-gateway
+resources:
+- api:
+    crdVersion: v1
+    namespaced: false
+  controller: true
+  domain: vpp.example.io
+  group: networking
+  kind: VPPService
+  path: github.com/oublie6/vpp-cloud-native-service-gateway/api/v1alpha1
+  version: v1alpha1
+version: "3"

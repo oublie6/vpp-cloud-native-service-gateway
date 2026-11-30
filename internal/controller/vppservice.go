@@ -1,0 +1,181 @@
+package controller
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"time"
+
+	network "github.com/oublie6/vpp-cloud-native-service-gateway/api/v1alpha1"
+	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/kube"
+	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/service"
+	corev1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+)
+
+// Planner has no device write capability. Implementations must be concurrency-safe.
+type Planner interface {
+	Plan(context.Context, client.ObjectKey, []service.Service) error
+}
+
+type LogPlanner struct{}
+
+func (LogPlanner) Plan(ctx context.Context, key client.ObjectKey, desired []service.Service) error {
+	ctrl.LoggerFrom(ctx).Info("planned VPPService (no device writes)", "resource", key.String(), "translations", len(desired))
+	return nil
+}
+
+type VPPServiceReconciler struct {
+	client.Client
+	APIReader         client.Reader
+	Planner           Planner
+	AllowedNamespaces map[string]bool
+}
+
+func (r *VPPServiceReconciler) requests(ctx context.Context, key string) []reconcile.Request {
+	if key == "" {
+		return nil
+	}
+	var list network.VPPServiceList
+	if err := r.List(ctx, &list, client.MatchingFields{ServiceRefIndex: key}); err != nil {
+		ctrl.LoggerFrom(ctx).Error(err, "map Service to VPPService")
+		return nil // periodic per-resource reconciliation repairs missed events
+	}
+	out := make([]reconcile.Request, 0, len(list.Items))
+	for _, v := range list.Items {
+		out = append(out, reconcile.Request{NamespacedName: client.ObjectKey{Name: v.Name}})
+	}
+	return out
+}
+
+func (r *VPPServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int) error {
+	return ctrl.NewControllerManagedBy(mgr).
+		Named("vpp-service").
+		For(&network.VPPService{}, builder.WithPredicates(predicate.Or(predicate.GenerationChangedPredicate{}, predicate.AnnotationChangedPredicate{}))).
+		Watches(&corev1.Service{}, handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, obj client.Object) []reconcile.Request {
+			return r.requests(ctx, refKey(obj.GetNamespace(), obj.GetName()))
+		})).
+		Watches(&discoveryv1.EndpointSlice{}, handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, obj client.Object) []reconcile.Request {
+			keys := endpointKeys(obj)
+			if len(keys) == 0 {
+				return nil
+			}
+			return r.requests(ctx, keys[0])
+		})).
+		WithOptions(controller.Options{MaxConcurrentReconciles: workers}).
+		Complete(r)
+}
+
+func (r *VPPServiceReconciler) status(ctx context.Context, v *network.VPPService, resolved bool, reason, message string, hash string, count int32) error {
+	before := v.DeepCopy()
+	v.Status.ObservedGeneration = v.Generation
+	v.Status.DesiredHash = hash
+	v.Status.AppliedHash = ""
+	v.Status.BackendCount = count
+	flag := metav1.ConditionFalse
+	if resolved {
+		flag = metav1.ConditionTrue
+	}
+	meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{Type: "ResolvedRefs", Status: flag, Reason: reason, Message: message, ObservedGeneration: v.Generation})
+	meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{Type: "Planned", Status: flag, Reason: reason, Message: message, ObservedGeneration: v.Generation})
+	meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{Type: "Ready", Status: metav1.ConditionFalse, Reason: "PlanningOnly", Message: "Goal007 never writes VPP", ObservedGeneration: v.Generation})
+	if reflect.DeepEqual(before.Status, v.Status) {
+		return nil
+	}
+	return r.Status().Update(ctx, v)
+}
+
+func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	var v network.VPPService
+	if err := r.APIReader.Get(ctx, req.NamespacedName, &v); err != nil {
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+	if !v.DeletionTimestamp.IsZero() {
+		return ctrl.Result{}, nil
+	}
+	periodic := ctrl.Result{RequeueAfter: 5 * time.Minute}
+	fail := func(reason, message string) (ctrl.Result, error) {
+		return periodic, r.status(ctx, &v, false, reason, message, "", 0)
+	}
+	if err := validateResource(&v); err != nil {
+		return fail("InvalidSpec", err.Error())
+	}
+	var svc corev1.Service
+	key := client.ObjectKey{Namespace: v.Spec.ServiceRef.Namespace, Name: v.Spec.ServiceRef.Name}
+	if err := r.APIReader.Get(ctx, key, &svc); err != nil {
+		if apierrors.IsNotFound(err) {
+			return fail("ServiceNotFound", "referenced Service is missing")
+		}
+		return ctrl.Result{}, err
+	}
+	if !svc.DeletionTimestamp.IsZero() {
+		return fail("ServiceDeleting", "referenced Service is deleting")
+	}
+	if v.Spec.SourceUID != "" && (v.Spec.SourceUID != svc.UID || !r.AllowedNamespaces[svc.Namespace] || svc.Annotations[kube.VIPAnnotation] != v.Spec.VIP) {
+		return fail("SourceMismatch", "generated resource no longer matches authorized Service")
+	}
+	if v.Status.ServiceUID != "" && v.Status.ServiceUID != svc.UID {
+		return fail("UIDMismatch", "Service was recreated; delete and recreate VPPService to bind again")
+	}
+	if v.Status.ServiceUID == "" {
+		v.Status.ServiceUID = svc.UID
+		if err := r.Status().Update(ctx, &v); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{RequeueAfter: time.Millisecond}, nil
+	}
+	var slices discoveryv1.EndpointSliceList
+	if err := r.List(ctx, &slices, client.MatchingFields{EndpointIndex: refKey(key.Namespace, key.Name)}); err != nil {
+		return ctrl.Result{}, err
+	}
+	input := svc.DeepCopy()
+	if input.Annotations == nil {
+		input.Annotations = map[string]string{}
+	}
+	input.Annotations[kube.VIPAnnotation] = v.Spec.VIP
+	refs := make([]*discoveryv1.EndpointSlice, 0, len(slices.Items))
+	for i := range slices.Items {
+		refs = append(refs, &slices.Items[i])
+	}
+	desired, err := kube.BuildDesired([]*corev1.Service{input}, refs)
+	if err != nil {
+		return fail("InvalidDesired", err.Error())
+	}
+	store := &service.Store{}
+	if _, err := store.Replace(desired); err != nil {
+		return fail("InvalidDesired", err.Error())
+	}
+	_, desired = store.Snapshot()
+	data, err := json.Marshal(desired)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	digest := sha256.Sum256(data)
+	hash := hex.EncodeToString(digest[:])
+	var count int32
+	for _, item := range desired {
+		count += int32(len(item.Backends))
+	}
+	if v.Status.DesiredHash != hash || !meta.IsStatusConditionTrue(v.Status.Conditions, "Planned") {
+		if r.Planner == nil {
+			return ctrl.Result{}, fmt.Errorf("planner not configured")
+		}
+		if err := r.Planner.Plan(ctx, req.NamespacedName, desired); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
+	return periodic, r.status(ctx, &v, true, "PlanComputed", "desired state computed without device writes", hash, count)
+}

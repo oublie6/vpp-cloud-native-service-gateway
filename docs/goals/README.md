@@ -4,7 +4,7 @@
 
 当前状态（2026-11-30）：**v0.2 云原生控制面专项已授权**。见 [总体设计](../architecture-v0.2.md)。
 
-- [Goal007 — Kubebuilder 控制面基础](007-kubebuilder-control-plane-foundation.md)：已授权，待实施/验收。
+- [Goal007 — Kubebuilder 控制面基础](007-kubebuilder-control-plane-foundation.md)：开发中，首批代码待 CI 验证；Codex 独立验收尚未开始。
 - Goal008 — 增量数据面协调与可靠性：规划，未授权。
 - Goal009 — 部署、故障注入及规模测试：规划，未授权。
 

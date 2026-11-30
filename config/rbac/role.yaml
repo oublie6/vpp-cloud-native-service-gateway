@@ -1,0 +1,17 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vpp-operator
+rules:
+- apiGroups: [""]
+  resources: [services]
+  verbs: [get, list, watch]
+- apiGroups: [discovery.k8s.io]
+  resources: [endpointslices]
+  verbs: [get, list, watch]
+- apiGroups: [networking.vpp.example.io]
+  resources: [vppservices]
+  verbs: [get, list, watch, create, delete]
+- apiGroups: [networking.vpp.example.io]
+  resources: [vppservices/status]
+  verbs: [get, update, patch]
