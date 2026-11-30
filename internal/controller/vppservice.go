@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -64,7 +66,11 @@ func (r *VPPServiceReconciler) requests(ctx context.Context, key string) []recon
 func (r *VPPServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		Named("vpp-service").
-		For(&network.VPPService{}, builder.WithPredicates(predicate.Or(predicate.GenerationChangedPredicate{}, predicate.AnnotationChangedPredicate{}))).
+		For(&network.VPPService{}, builder.WithPredicates(predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+			return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
+				!reflect.DeepEqual(e.ObjectOld.GetOwnerReferences(), e.ObjectNew.GetOwnerReferences()) ||
+				!reflect.DeepEqual(e.ObjectOld.GetDeletionTimestamp(), e.ObjectNew.GetDeletionTimestamp())
+		}})).
 		Watches(&corev1.Service{}, handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, obj client.Object) []reconcile.Request {
 			return r.requests(ctx, refKey(obj.GetNamespace(), obj.GetName()))
 		})).
@@ -79,7 +85,7 @@ func (r *VPPServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int) e
 		Complete(r)
 }
 
-func (r *VPPServiceReconciler) status(ctx context.Context, v *network.VPPService, resolved bool, reason, message string, hash string, count int32) error {
+func (r *VPPServiceReconciler) status(ctx context.Context, v *network.VPPService, resolved, planned bool, reason, message string, hash string, count int32) error {
 	before := v.DeepCopy()
 	v.Status.ObservedGeneration = v.Generation
 	v.Status.DesiredHash = hash
@@ -90,6 +96,11 @@ func (r *VPPServiceReconciler) status(ctx context.Context, v *network.VPPService
 		flag = metav1.ConditionTrue
 	}
 	meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{Type: "ResolvedRefs", Status: flag, Reason: reason, Message: message, ObservedGeneration: v.Generation})
+	if planned {
+		flag = metav1.ConditionTrue
+	} else {
+		flag = metav1.ConditionFalse
+	}
 	meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{Type: "Planned", Status: flag, Reason: reason, Message: message, ObservedGeneration: v.Generation})
 	meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{Type: "Ready", Status: metav1.ConditionFalse, Reason: "PlanningOnly", Message: "Goal007 never writes VPP", ObservedGeneration: v.Generation})
 	if reflect.DeepEqual(before.Status, v.Status) {
@@ -108,7 +119,7 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 	periodic := ctrl.Result{RequeueAfter: 5 * time.Minute}
 	fail := func(reason, message string) (ctrl.Result, error) {
-		return periodic, r.status(ctx, &v, false, reason, message, "", 0)
+		return periodic, r.status(ctx, &v, false, false, reason, message, "", 0)
 	}
 	if err := validateResource(&v); err != nil {
 		return fail("InvalidSpec", err.Error())
@@ -174,8 +185,9 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			return ctrl.Result{}, fmt.Errorf("planner not configured")
 		}
 		if err := r.Planner.Plan(ctx, req.NamespacedName, desired); err != nil {
-			return ctrl.Result{}, err
+			statusErr := r.status(ctx, &v, true, false, "PlanningFailed", "planner failed; reconciliation will retry", hash, count)
+			return ctrl.Result{}, errors.Join(err, statusErr)
 		}
 	}
-	return periodic, r.status(ctx, &v, true, "PlanComputed", "desired state computed without device writes", hash, count)
+	return periodic, r.status(ctx, &v, true, true, "PlanComputed", "desired state computed without device writes", hash, count)
 }

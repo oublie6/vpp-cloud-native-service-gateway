@@ -41,6 +41,8 @@ jobs:
           make generate manifests
           git diff -- api config/crd
           git diff --exit-code -- api config/crd
+      - name: Goal007 Kustomize render
+        run: kubectl kustomize config/default > /tmp/vpp-goal007-render.yaml
       - name: Shell syntax
         run: bash -n scripts/goal001/*.sh scripts/goal002/*.sh scripts/goal003/*.sh scripts/goal004/*.sh scripts/goal005/*.sh scripts/goal006/*.sh
       - name: Python syntax

@@ -27,13 +27,26 @@ import (
 type recordingPlanner struct {
 	mu    sync.Mutex
 	calls map[string]int
+	fail  map[string]bool
 }
 
 func (p *recordingPlanner) Plan(_ context.Context, key client.ObjectKey, _ []service.Service) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.calls[key.Name]++
+	if p.fail[key.Name] {
+		return fmt.Errorf("injected planner failure for %s", key.Name)
+	}
 	return nil
+}
+
+func (p *recordingPlanner) setFailure(key string, fail bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.fail == nil {
+		p.fail = map[string]bool{}
+	}
+	p.fail[key] = fail
 }
 
 func (p *recordingPlanner) count(key string) int {
@@ -221,6 +234,141 @@ func TestManagerIntegration(t *testing.T) {
 	})
 	if ok, err := read(nameB, b, 0); !ok || err != nil {
 		t.Fatal(fmt.Errorf("VIP B affected by A deletion: %v", err))
+	}
+	// An explicit CR must never be adopted or removed by the native controller.
+	explicit := &network.VPPService{
+		ObjectMeta: metav1.ObjectMeta{Name: "vip-198-19-0-30"},
+		Spec: network.VPPServiceSpec{
+			VIP:          "198.19.0.30",
+			ServiceRef:   network.ServiceReference{Namespace: "test", Name: "explicit"},
+			LoadBalancer: network.LoadBalancerSpec{Algorithm: "Maglev"},
+		},
+	}
+	if err := api.Create(ctx, explicit); err != nil {
+		t.Fatal(err)
+	}
+	explicitKey := client.ObjectKeyFromObject(explicit)
+	condition := func(key client.ObjectKey, typ, reason string, status metav1.ConditionStatus) (bool, error) {
+		var v network.VPPService
+		if err := api.Get(ctx, key, &v); err != nil {
+			return false, err
+		}
+		c := meta.FindStatusCondition(v.Status.Conditions, typ)
+		return c != nil && c.Status == status && c.Reason == reason, nil
+	}
+	eventually(t, func() (bool, error) {
+		return condition(explicitKey, "ResolvedRefs", "ServiceNotFound", metav1.ConditionFalse)
+	})
+	old := createService("explicit", "198.19.0.30")
+	eventually(t, func() (bool, error) {
+		var v network.VPPService
+		if err := api.Get(ctx, explicitKey, &v); err != nil {
+			return false, err
+		}
+		return v.Spec.SourceUID == "" && v.Status.ServiceUID == old.UID &&
+			meta.IsStatusConditionTrue(v.Status.Conditions, "Planned"), nil
+	})
+	if err := api.Delete(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() (bool, error) {
+		return condition(explicitKey, "ResolvedRefs", "ServiceNotFound", metav1.ConditionFalse)
+	})
+	fresh := createService("explicit", "198.19.0.30")
+	if fresh.UID == old.UID {
+		t.Fatal("Service identity did not change")
+	}
+	eventually(t, func() (bool, error) {
+		return condition(explicitKey, "ResolvedRefs", "UIDMismatch", metav1.ConditionFalse)
+	})
+	if err := api.Get(ctx, explicitKey, explicit); err != nil {
+		t.Fatal(err)
+	}
+	if explicit.Status.ServiceUID != old.UID || explicit.Spec.SourceUID != "" {
+		t.Fatal("explicit resource was rebound or adopted")
+	}
+
+	// An invalid name can pass the schema but must never reach the planner.
+	invalid := explicit.DeepCopy()
+	invalid.ObjectMeta = metav1.ObjectMeta{Name: "invalid-name"}
+	invalid.Status = network.VPPServiceStatus{}
+	if err := api.Create(ctx, invalid); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() (bool, error) {
+		return condition(client.ObjectKeyFromObject(invalid), "ResolvedRefs", "InvalidSpec", metav1.ConditionFalse)
+	})
+	if planner.count(invalid.Name) != 0 {
+		t.Fatal("invalid resource reached planner")
+	}
+
+	// Force an actual concurrent allocation race against the API server.
+	raceSpec := func(name string) *network.VPPService {
+		return &network.VPPService{
+			ObjectMeta: metav1.ObjectMeta{Name: "vip-198-19-0-40"},
+			Spec: network.VPPServiceSpec{
+				VIP:          "198.19.0.40",
+				ServiceRef:   network.ServiceReference{Namespace: "test", Name: name},
+				LoadBalancer: network.LoadBalancerSpec{Algorithm: "Maglev"},
+			},
+		}
+	}
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	for _, name := range []string{"race-a", "race-b"} {
+		go func(name string) {
+			<-start
+			errs <- api.Create(ctx, raceSpec(name))
+		}(name)
+	}
+	close(start)
+	winners, conflicts := 0, 0
+	for range 2 {
+		err := <-errs
+		switch {
+		case err == nil:
+			winners++
+		case apierrors.IsAlreadyExists(err):
+			conflicts++
+		default:
+			t.Fatal(err)
+		}
+	}
+	if winners != 1 || conflicts != 1 {
+		t.Fatalf("allocation race: winners=%d conflicts=%d", winners, conflicts)
+	}
+
+	// Inject a planning failure after a successful plan; stale Planned=True
+	// must be cleared, then an error retry should converge without a new event.
+	planner.setFailure(nameB, true)
+	failSlice := &discoveryv1.EndpointSlice{
+		ObjectMeta:  metav1.ObjectMeta{Namespace: "test", Name: "b-failure", Labels: map[string]string{discoveryv1.LabelServiceName: "b"}},
+		AddressType: discoveryv1.AddressTypeIPv4,
+		Ports:       []discoveryv1.EndpointPort{{Name: &portName, Port: &port, Protocol: &proto}},
+		Endpoints:   []discoveryv1.Endpoint{{Addresses: []string{"192.0.2.22"}}},
+	}
+	if err := api.Create(ctx, failSlice); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() (bool, error) {
+		return condition(client.ObjectKey{Name: nameB}, "Planned", "PlanningFailed", metav1.ConditionFalse)
+	})
+	planner.setFailure(nameB, false)
+	eventually(t, func() (bool, error) { return read(nameB, b, 1) })
+
+	// A metadata-only EndpointSlice update does not change desired state.
+	beforeDuplicate := planner.count(nameB)
+	if err := api.Get(ctx, client.ObjectKeyFromObject(failSlice), failSlice); err != nil {
+		t.Fatal(err)
+	}
+	failSlice.Annotations = map[string]string{"example.io/noop": "1"}
+	if err := api.Update(ctx, failSlice); err != nil {
+		t.Fatal(err)
+	}
+	// Bounded observation window, not a proof against arbitrary scheduling delay.
+	time.Sleep(500 * time.Millisecond)
+	if planner.count(nameB) != beforeDuplicate {
+		t.Fatal("unchanged desired state was replanned")
 	}
 	t.Logf("actual API and manager: A plans=%d B plans=%d", planner.count(nameA), planner.count(nameB))
 }

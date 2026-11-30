@@ -11,9 +11,11 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
@@ -30,7 +32,7 @@ func (r *NativeServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int
 		Watches(&network.VPPService{}, handler.EnqueueRequestsFromMapFunc(func(_ context.Context, obj client.Object) []reconcile.Request {
 			v := obj.(*network.VPPService)
 			return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: v.Spec.ServiceRef.Namespace, Name: v.Spec.ServiceRef.Name}}}
-		})).
+		}), builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		WithOptions(controller.Options{MaxConcurrentReconciles: workers}).
 		Complete(r)
 }
@@ -112,18 +114,24 @@ func (r *NativeServiceReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 			SourceUID:    svc.UID,
 		},
 	}
-	if err := r.Create(ctx, obj); err != nil {
-		if !apierrors.IsAlreadyExists(err) {
+	// Avoid a failed Create RPC on every unrelated Service update.
+	var existing network.VPPService
+	if err := r.APIReader.Get(ctx, client.ObjectKey{Name: target}, &existing); err != nil {
+		if !apierrors.IsNotFound(err) {
 			return ctrl.Result{}, err
 		}
-		var existing network.VPPService
+		if err := r.Create(ctx, obj); err == nil {
+			return ctrl.Result{RequeueAfter: 5 * time.Minute}, nil
+		} else if !apierrors.IsAlreadyExists(err) {
+			return ctrl.Result{}, err
+		}
 		if err := r.APIReader.Get(ctx, client.ObjectKey{Name: target}, &existing); err != nil {
 			return ctrl.Result{}, err
 		}
-		if existing.Spec != obj.Spec || !existing.DeletionTimestamp.IsZero() {
-			ctrl.LoggerFrom(ctx).Info("VIP ownership conflict", "vip", vip, "service", req.String())
-			return ctrl.Result{RequeueAfter: 30 * time.Second}, nil
-		}
+	}
+	if existing.Spec != obj.Spec || !existing.DeletionTimestamp.IsZero() {
+		ctrl.LoggerFrom(ctx).Info("VIP ownership conflict", "vip", vip, "service", req.String())
+		return ctrl.Result{RequeueAfter: 30 * time.Second}, nil
 	}
 	return ctrl.Result{RequeueAfter: 5 * time.Minute}, nil
 }

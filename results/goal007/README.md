@@ -11,3 +11,7 @@
 第二批新增真实 Manager+Cache+WorkQueue envtest、VIP 冲突/immutable/后端关联变化和删除用例，以及 CI 固定 setup-envtest v0.24.1 / Kubernetes 1.36.2 测试入口。结果尚未取得；不能视为通过。仍需完整场景覆盖与生成物/模块锁核验。
 
 第三批：根据 GitHub Actions 46343486734 的真实 go mod tidy/gofmt diff 修复依赖锁和格式；49a4234d 的 CI 已观察到 Verify module graph 和 Go format 成功，Go tests 正在执行（2026-11-30 本轮观察）。其余步骤不能宣称通过。工作流已调整为 ChatGPT 开发、Codex 只验收。
+
+## 生成物修复与异常场景补强
+
+5242fe54 / [CI 46343732706](https://github.com/oublie6/vpp-cloud-native-service-gateway/actions/runs/46343732706)：模块图、Go format、go test、go vet、envtest 1.36.2、race 均 PASS；TestManagerIntegration 7.25s，A/B 各3次 plan。controller-gen v0.21.0 成功运行，但生成物 diff 导致 FAIL，shell/python 被跳过。83eb9882 精确应用该 CI 的 DeepCopy 与 CRD 生成 diff（生成 blob 前缀 9931937 / 8a74184）。进一步修复 planner 失败时的 Planned 状态、CR status-only 触发及重复 Create RPC；增加真实 API 并发申请、显式资源 UID 重建、非法资源、失败重试、无变化事件测试与 Kustomize render CI。新增用例待 CI 实际执行，尚无最终 PASS。Goal007 无设备写入，未实施 Goal008/009。
