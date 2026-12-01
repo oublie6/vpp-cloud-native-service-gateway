@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"slices"
 
+	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/dataplane"
 	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/service"
 	"go.fd.io/govpp"
 	"go.fd.io/govpp/binapi/cnat"
@@ -129,38 +130,44 @@ func endpoint(ip netip.Addr, port uint16) (cnat.CnatEndpoint, error) {
 }
 
 func (c *Client) Upsert(ctx context.Context, item service.Translation) error {
+	_, err := c.UpsertID(ctx, item)
+	return err
+}
+
+func (c *Client) UpsertID(ctx context.Context, item service.Translation) (uint32, error) {
 	if err := item.Key.Validate(); err != nil {
-		return err
+		return 0, err
 	}
 	proto, err := protocolToAPI(item.Key.Protocol)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	vip, err := endpoint(item.Key.VIP, item.Key.Port)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	source, err := endpoint(netip.IPv4Unspecified(), 0)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	paths := make([]cnat.CnatEndpointTuple, 0, len(item.Backends))
 	for _, backend := range item.Backends {
 		destination, err := endpoint(backend.Address, backend.Port)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		paths = append(paths, cnat.CnatEndpointTuple{DstEp: destination, SrcEp: source})
 	}
 	if len(paths) == 0 {
-		return fmt.Errorf("VIP %s/%s:%d 不能写入零 backend translation", item.Key.VIP, item.Key.Protocol, item.Key.Port)
+		return 0, fmt.Errorf("VIP %s/%s:%d 不能写入零 backend translation", item.Key.VIP, item.Key.Protocol, item.Key.Port)
 	}
-	if _, err := c.api.CnatTranslationUpdate(ctx, &cnat.CnatTranslationUpdate{Translation: cnat.CnatTranslation{
+	reply, err := c.api.CnatTranslationUpdate(ctx, &cnat.CnatTranslationUpdate{Translation: cnat.CnatTranslation{
 		Vip: vip, IPProto: proto, IsRealIP: 0, LbType: cnat.CNAT_LB_TYPE_MAGLEV, Paths: paths,
-	}}); err != nil {
-		return fmt.Errorf("CnatTranslationUpdate %s/%s:%d: %w", item.Key.VIP, item.Key.Protocol, item.Key.Port, err)
+	}})
+	if err != nil {
+		return 0, fmt.Errorf("CnatTranslationUpdate %s/%s:%d: %w", item.Key.VIP, item.Key.Protocol, item.Key.Port, err)
 	}
-	return nil
+	return reply.ID, nil
 }
 
 func (c *Client) Delete(ctx context.Context, key service.TranslationKey) error {
@@ -184,4 +191,45 @@ func (c *Client) Delete(ctx context.Context, key service.TranslationKey) error {
 		}
 	}
 	return nil
+}
+
+// DumpEntries returns the ID together with normalized translation state.
+// The manager uses it only within a single exclusive, non-reconnecting session.
+func (c *Client) DumpEntries(ctx context.Context) ([]dataplane.Entry, error) {
+	raw, err := c.dump(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var result []dataplane.Entry
+	for _, item := range raw {
+		vip, err := netip.ParseAddr(item.Vip.Addr.String())
+		if err != nil || !service.IsManagedVIP(vip) {
+			continue
+		}
+		proto, ok := protocolFromAPI(item.IPProto)
+		if !ok || item.IsRealIP != 0 || item.LbType != cnat.CNAT_LB_TYPE_MAGLEV {
+			return nil, fmt.Errorf("unsupported translation at managed VIP %s", vip)
+		}
+		entry := dataplane.Entry{ID: item.ID, Translation: service.Translation{Key: service.TranslationKey{VIP: vip, Protocol: proto, Port: item.Vip.Port}}}
+		for _, path := range item.Paths {
+			addr, err := netip.ParseAddr(path.DstEp.Addr.String())
+			if err != nil || !addr.Is4() {
+				return nil, fmt.Errorf("invalid backend at VIP %s", vip)
+			}
+			entry.Backends = append(entry.Backends, service.Backend{Address: addr, Port: path.DstEp.Port})
+		}
+		slices.SortFunc(entry.Backends, func(a, b service.Backend) int {
+			if c := a.Address.Compare(b.Address); c != 0 {
+				return c
+			}
+			return int(a.Port) - int(b.Port)
+		})
+		result = append(result, entry)
+	}
+	return result, nil
+}
+
+func (c *Client) DeleteID(ctx context.Context, id uint32) error {
+	_, err := c.api.CnatTranslationDel(ctx, &cnat.CnatTranslationDel{ID: id})
+	return err
 }

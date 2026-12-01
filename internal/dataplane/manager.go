@@ -1,0 +1,281 @@
+// Package dataplane owns one exclusive device session and its observed state.
+package dataplane
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/service"
+)
+
+type Entry struct {
+	service.Translation
+	ID uint32
+}
+
+// Session must not reconnect transparently. IDs are valid only in this session
+// and while the exclusive-writer assumption holds.
+type Session interface {
+	DumpEntries(context.Context) ([]Entry, error)
+	UpsertID(context.Context, service.Translation) (uint32, error)
+	DeleteID(context.Context, uint32) error
+	Close()
+}
+
+type OpenFunc func() (Session, error)
+
+type Request struct {
+	VIP     netip.Addr
+	Desired []service.Service
+	Claimed []service.TranslationKey
+	// Reserve must durably persist new claims before returning success.
+	Reserve   func(context.Context, []service.TranslationKey) error
+	Authorize func(context.Context) error
+	Cleanup   bool
+}
+
+type Result struct {
+	Epoch    uint64
+	Changes  int
+	Verified bool
+}
+
+type Manager struct {
+	mu       sync.Mutex
+	open     OpenFunc
+	interval time.Duration
+	session  Session
+	epoch    uint64
+	lastDump time.Time
+	actual   map[netip.Addr]map[service.TranslationKey]Entry
+	dirty    map[netip.Addr]bool
+	closed   bool
+}
+
+func New(open OpenFunc, interval time.Duration) *Manager {
+	if interval <= 0 {
+		interval = 15 * time.Second
+	}
+	return &Manager{open: open, interval: interval}
+}
+
+func (m *Manager) invalidate() {
+	if m.session != nil {
+		m.session.Close()
+	}
+	m.session = nil
+	m.actual = nil
+	m.dirty = nil
+	m.lastDump = time.Time{}
+}
+
+func (m *Manager) Close() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = true
+	m.invalidate()
+}
+
+func (m *Manager) refresh(ctx context.Context, force bool) error {
+	if m.closed {
+		return fmt.Errorf("dataplane manager closed")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if m.session == nil {
+		if m.open == nil {
+			return fmt.Errorf("dataplane connector missing")
+		}
+		s, err := m.open()
+		if err != nil {
+			return err
+		}
+		if s == nil {
+			return fmt.Errorf("nil dataplane session")
+		}
+		m.session = s
+		m.epoch++
+		force = true
+	}
+	if !force && time.Since(m.lastDump) < m.interval {
+		return nil
+	}
+	entries, err := m.session.DumpEntries(ctx)
+	if err != nil {
+		m.invalidate()
+		return err
+	}
+	next := make(map[netip.Addr]map[service.TranslationKey]Entry)
+	ids := make(map[uint32]bool)
+	for _, entry := range entries {
+		if !service.IsManagedVIP(entry.Key.VIP) {
+			continue
+		}
+		if err := entry.Key.Validate(); err != nil {
+			m.invalidate()
+			return err
+		}
+		if next[entry.Key.VIP] == nil {
+			next[entry.Key.VIP] = make(map[service.TranslationKey]Entry)
+		}
+		if _, ok := next[entry.Key.VIP][entry.Key]; ok || ids[entry.ID] {
+			m.invalidate()
+			return fmt.Errorf("duplicate dataplane key or ID")
+		}
+		ids[entry.ID] = true
+		entry.Backends = slices.Clone(entry.Backends)
+		next[entry.Key.VIP][entry.Key] = entry
+	}
+	m.actual = next
+	m.dirty = make(map[netip.Addr]bool)
+	m.lastDump = time.Now()
+	return nil
+}
+
+func keyLess(a, b service.TranslationKey) int {
+	if a.Port != b.Port {
+		return int(a.Port) - int(b.Port)
+	}
+	if a.Protocol < b.Protocol {
+		return -1
+	}
+	if a.Protocol > b.Protocol {
+		return 1
+	}
+	return 0
+}
+
+func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var result Result
+	if !service.IsManagedVIP(req.VIP) || req.Authorize == nil || req.Reserve == nil {
+		return result, fmt.Errorf("invalid scoped request")
+	}
+	if req.Cleanup && len(req.Desired) != 0 {
+		return result, fmt.Errorf("cleanup must have empty desired")
+	}
+	store := &service.Store{}
+	if _, err := store.Replace(req.Desired); err != nil {
+		return result, err
+	}
+	_, desired := store.Snapshot()
+	claimed := make(map[service.TranslationKey]bool)
+	for _, key := range req.Claimed {
+		if key.VIP != req.VIP || key.Validate() != nil || claimed[key] {
+			return result, fmt.Errorf("invalid or duplicate claim")
+		}
+		claimed[key] = true
+	}
+	want := make(map[service.TranslationKey]service.Translation)
+	for _, item := range desired {
+		if item.Key.VIP != req.VIP {
+			return result, fmt.Errorf("cross-VIP desired state")
+		}
+		if len(item.Backends) != 0 {
+			want[item.Key] = service.Translation{Key: item.Key, Backends: item.Backends}
+		}
+	}
+	if err := req.Authorize(ctx); err != nil {
+		return result, err
+	}
+	if err := m.refresh(ctx, req.Cleanup); err != nil {
+		return result, err
+	}
+	result.Epoch = m.epoch
+	have := m.actual[req.VIP]
+	for key := range have {
+		if !claimed[key] {
+			return result, fmt.Errorf("unknown translation at reserved VIP: %v", key)
+		}
+	}
+	var reserve []service.TranslationKey
+	for key := range want {
+		if !claimed[key] {
+			reserve = append(reserve, key)
+		}
+	}
+	if len(reserve) != 0 {
+		// Force an authoritative observation before claiming a new key. This
+		// is intentionally more expensive than normal updates of known keys.
+		if err := m.refresh(ctx, true); err != nil {
+			return result, err
+		}
+		have = m.actual[req.VIP]
+		for key := range have {
+			if !claimed[key] {
+				return result, fmt.Errorf("refusing to adopt preexisting translation: %v", key)
+			}
+		}
+		slices.SortFunc(reserve, keyLess)
+		if err := req.Authorize(ctx); err != nil {
+			return result, err
+		}
+		if err := req.Reserve(ctx, reserve); err != nil {
+			return result, err
+		}
+		for _, key := range reserve {
+			claimed[key] = true
+		}
+	}
+	if have == nil {
+		have = make(map[service.TranslationKey]Entry)
+		m.actual[req.VIP] = have
+	}
+	for _, item := range desired {
+		expected, ok := want[item.Key]
+		if !ok {
+			continue
+		}
+		if current, exists := have[item.Key]; exists && slices.Equal(current.Backends, expected.Backends) {
+			continue
+		}
+		if err := req.Authorize(ctx); err != nil {
+			return result, err
+		}
+		id, err := m.session.UpsertID(ctx, expected)
+		if err != nil {
+			m.invalidate()
+			return result, err
+		}
+		have[item.Key] = Entry{Translation: expected, ID: id}
+		m.dirty[req.VIP] = true
+		result.Changes++
+	}
+	var remove []service.TranslationKey
+	for key := range have {
+		if _, ok := want[key]; !ok {
+			remove = append(remove, key)
+		}
+	}
+	slices.SortFunc(remove, keyLess)
+	for _, key := range remove {
+		if err := req.Authorize(ctx); err != nil {
+			return result, err
+		}
+		if err := m.session.DeleteID(ctx, have[key].ID); err != nil {
+			m.invalidate()
+			return result, err
+		}
+		delete(have, key)
+		m.dirty[req.VIP] = true
+		result.Changes++
+	}
+	if req.Cleanup {
+		if err := m.refresh(ctx, true); err != nil {
+			return result, err
+		}
+		if len(m.actual[req.VIP]) != 0 {
+			return result, fmt.Errorf("VIP not empty after cleanup")
+		}
+	}
+	// Only a successful dump after the last write can establish verification.
+	// ACK-derived cache entries alone are not verification evidence.
+	result.Verified = !m.dirty[req.VIP]
+	return result, nil
+}
