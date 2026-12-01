@@ -550,3 +550,7 @@ ChatGPT 按 Goal007 Stage A→D 连续实施框架/CRD/双 Controller/索引/资
 ## 22. 2026-11-30 工作流修正（用户明确要求）
 
 ChatGPT 负责开发与修复，Codex 仅独立验收，不负责业务实现。覆盖此前关于 Codex 实施 Goal007 的职责表述，保留当前 Goal 范围和全部安全约束。未通过 CI 的候选不得直接视为验收通过；Codex 不修改业务代码或依赖，不自行开启下一 Goal，发现缺陷报告给 ChatGPT。
+
+## 23. 2026-12-01 Goal007 最终验收及 Goal008 执行授权
+
+Goal007 由 ChatGPT 最终技术验收 PASS（planning-only）：候选 04f5bf40，Round2 报告提交 cc10992a，CI 46388683833 SUCCESS。G007-01～03 关闭，保留未测边界。用户授权 ChatGPT 开发 [Goal008](docs/goals/008-incremental-dataplane-recovery.md)，Codex 仅独立验收。Goal009 未授权。允许实现 GoVPP adapter 和独立软件 VPP 实验用例；禁止连接在线 VPP、真实集群或修改宿主网络/系统 VPP/归档分支。默认规划模式；真实写入必须显式独立 socket、稳定设备 ID 和独占 writer 前提，不能以 CIDR 作为所有权。未通过 CI 或真实隔离测试不得声称设备成功。

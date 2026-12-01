@@ -33,3 +33,7 @@ ChatGPT 开发、Codex 仅独立验收。当前已提交首批 scaffold、API/CR
 ## 6. Round 1 修复
 
 独立报告 [acceptance-round1](../../results/goal007/acceptance-round1.md) 保留 FAIL。已编写 G007-01～03 修复及回归，须新候选 CI 与 Round 2 独立验收，不能用旧 CI 证明新代码。
+
+## 7. 最终验收（2026-12-01）
+
+PASS，仅限 planning-only。候选 04f5bf40，独立验收提交 cc10992a，CI 46388683833 SUCCESS；G007-01～03 关闭，Stage A～D 通过。参见 [Round2](../../results/goal007/acceptance-round2.md)。Manager 完整重启、长期并发、规模和真实 VPP 未在本 Goal 证明。Goal008 已单独授权。

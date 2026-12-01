@@ -60,7 +60,7 @@ Goal009 单逻辑网关 Deployment，单活 replica、Recreate、固定节点、
 ## 7. Goal 路线与验收
 
 - Goal007：Kubebuilder 基础、CRD、双 Controller、索引、所有权和 fake/recording planner，真实 API envtest 证据；不访问在线 VPP。
-- Goal008（规划，未授权实施）：scoped diff、持久连接、cache epoch、Finalizer、恢复和独立 software VPP E2E。
+- Goal008（2026-12-01 已授权开发）：scoped diff、持久连接、cache epoch、Finalizer、恢复和独立 software VPP E2E。
 - Goal009（规划，未授权实施）：容器化、RBAC、单活部署/重启/故障注入、双节点回归、规模基准、v0.2 封版评审。
 
 每 Goal 由 ChatGPT 开发、修复并记录开发验证证据；Codex 独立验收且不修改业务实现，ChatGPT 根据验收结论决定下一 Goal。控制面 1k/10k/100k 基准使用独立模拟地址模型（当前 /16 不足十万独占 VIP），报告对象数、事件率、去重、收敛 P50/P95/P99、内存、队列及写调用；区分 fake 与真实 API 测试。真实 VPP TAP 只报告实测规模，保留 Goal006 的限定 IPv4 ingress feature 与 CNAT 候选补丁局限，禁止称硬件线速、十万真实 VIP 或普适修复。
@@ -72,3 +72,7 @@ G007-01：任何明确 Service owner 必须 v1/Name/UID 与目标一致；多 ow
 G007-02：Native 回收及切换改用 API Server 对不可变 spec.serviceRef.namespace/name 的 CRD selectableFields 查询（Kubernetes 1.36），分页、有界每页；不是将 informer 自定义 index 发给 API Server。仅 opt-in Service 的 add/delete/update（包含移除 annotation 的 old/new）及生成 CR 事件进入 Native queue，普通 Service 不永久 requeue。Leader-only 低频直接 API 分页审计（2分钟）把生成 CR 的来源 Service key 发入同一 WorkQueue，使用既有直接读及 UID/RV precondition 回收。没有跨对象事务，短暂竞争依赖后续协调；不宣称服务端字段查询 O(1)。
 
 G007-03：可选 config/leader-election overlay 提供 vpp-system SA/RoleBinding、最小 namespaced Lease 权限及既有 ClusterRole 绑定；明确 election namespace。未执行真实部署，Goal009 负责 HA 及实际数据面。
+
+## 9. Goal008 实施细化
+
+设备模式显式启用（默认 planning-only），持久化 CR metadata 上的设备 ID/CR UID/translation key 归属账本与 cleanup finalizer；在首次设备副作用前用 API resourceVersion CAS 保存。未知实际 key 不自动接管，即使在隔离网段；同 VIP 未登记规则拒绝协调，其他 VIP 永不改动。仅持有独立设备的独占 writer 假设下，账本证明已预留 key；不声称 CNAT 提供 owner tag 或外部 fencing。设备 ID 与 socket 绑定由操作者保证；更换设备必须走显式迁移，不可直接复用账本。连接恢复后重新 dump 建立 ID 索引，RPC 失败或不确定结果使连接/cache 整体失效。增量写入 ACK 与下一批全量回读验证分离；删除须强制回读确认后才移除 finalizer。每次设备协调均校验 actual，不因持久化 Planned/Hash 跳过。没有跨 Kubernetes/VPP 原子事务，依赖单 writer、持久化账本和幂等恢复。

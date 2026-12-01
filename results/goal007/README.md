@@ -21,3 +21,7 @@
 基线 4abd75b3；保留原独立报告。G007-01 严格 Service owner API/name/UID 和删除状态过滤；G007-02 CRD 服务端字段选择器、Native 热路径直接归属查询、leader-only 分页 orphan audit；G007-03 明确 election namespace、独立命名空间 RBAC overlay。复现探针转换为正确性回归并加入固定 envtest/race CI。生成物 marker 与 YAML 同步，实际生成器一致性及测试尚待本轮 CI。无真实 VPP 操作。
 
 补充真实 API 生命周期用例：两个 Native Service 竞争及释放后接管、生成 CR 手动删除后恢复、VIP 切换、未授权 namespace 孤儿回收；使用 envtest 受限身份读取实际 Role/RoleBinding 清单验证 Lease create/get/update 及跨 namespace 拒绝。待 CI 运行，不是已通过证据。实际 Manager leader failover 仍属于后续专项。
+
+## 最终验收
+
+2026-12-01 ChatGPT 同意 Round2 PASS，核对 cc10992a 与 CI 46388683833 SUCCESS；仅规划控制面。已授权 Goal008，保留全部历史证据。

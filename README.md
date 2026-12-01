@@ -2,7 +2,7 @@
 
 **项目状态：v0.1.0 实验/学习版已封版（2026-10-16）。** Goal001～006 的主要功能与证据已完成审查，Goal006 为限定 IPv4 TAP 场景的附条件验收，**不是生产级网关或已全面验证的 CNAT 修复**。详见 [封版记录](docs/RELEASE-v0.1.0.md)；固定快照见 [release/v0.1.0](https://github.com/oublie6/vpp-cloud-native-service-gateway/tree/release/v0.1.0)（归档分支，非 Git tag）。
 
-**当前开发主线（2026-11-30）：v0.2 云原生控制面专项已授权，Goal007 开发中（首批代码未验收）。** [总体架构](docs/architecture-v0.2.md) · [当前 Goal007](docs/goals/007-kubebuilder-control-plane-foundation.md)。Goal008/009 仅规划；v0.1 归档不变，以下原架构与五阶段路线为历史基线。
+**当前开发主线（2026-11-30）：v0.2 云原生控制面专项已授权，Goal007 已验收，Goal008 开发中。** [总体架构](docs/architecture-v0.2.md) · [当前 Goal007](docs/goals/007-kubebuilder-control-plane-foundation.md)。Goal008 已授权，Goal009 仅规划；v0.1 归档不变，以下原架构与五阶段路线为历史基线。
 
 一个面向 **云原生容器网络 / 云网络数据面研发** 的 VPP / GoVPP 学习与工程项目。
 
@@ -452,3 +452,7 @@ VPP Cloud-Native Service Gateway   ✅ v0.1.0 实验/学习版封版
 - [高性能学习仓库本轮知识点与掌握程度](https://github.com/oublie6/high-performance-network-learning/blob/main/notes/2026/2026-10-09-vpp-runtime-dpo-concurrency-learning-handoff.md)。
 - 已掌握（源码对照）：VLIB graph/RTC 与 worker main-loop boundary；128-loop 双桶 vector activity；DPO slot 64-bit 原子更新；refcount、barrier 和 adjacency 的生命周期；rewrite / incomplete→complete 的同步。注意 DPO stacking 是 **LB child → adjacency parent**，并非旧对话里偶尔反用的术语。
 - 接下来先补 Goal001 理论复盘的约 20%～25%：glean/ARP 首包状态、/32 complete adjacency、正反向 UDP/trace/counter，以及 cleanup 异常路径；之后再进入 Goal002 的 GoVPP/CNAT 设计（先查 24.10 API/schema）。不重做已通过的 Stage1～4。
+
+### 当前 Goal（2026-12-01）
+
+Goal007 PASS（[Round2](results/goal007/acceptance-round2.md)，仅规划控制面）；[Goal008](docs/goals/008-incremental-dataplane-recovery.md) 已授权开发真实数据面增量协调，尚未验收。Goal009 仍未授权。

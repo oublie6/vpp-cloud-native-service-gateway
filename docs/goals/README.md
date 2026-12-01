@@ -65,3 +65,9 @@ Goal006  ✅ ChatGPT 附条件验收：仅独立 VPP + IPv4 TAP + 显式 cnat-in
 - 版本、API 和安装方式以当前官方文档及实际环境为准；
 - software TAP/AF_PACKET 结果不得表述为真实 NIC / line-rate 性能；
 - 不允许为了减少交互而一次性提前实现后续 Goal。
+
+## 2026-12-01 更新
+
+- Goal007 PASS，见 [Round2](../../results/goal007/acceptance-round2.md) 与最终验收记录。
+- [Goal008](008-incremental-dataplane-recovery.md) 已授权开发，尚未验收。
+- Goal009 未授权。
