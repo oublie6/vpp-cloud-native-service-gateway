@@ -166,7 +166,7 @@ func (r *VPPServiceReconciler) deviceStatus(ctx context.Context, v *network.VPPS
 		}
 		meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{
 			Type: item.typ, Status: flag, Reason: reason,
-			Message: "Device mode: Ready requires a nonempty verified desired state",
+			Message:            "Device mode: Ready requires a nonempty verified desired state",
 			ObservedGeneration: v.Generation,
 		})
 	}
