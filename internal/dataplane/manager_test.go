@@ -108,3 +108,44 @@ func TestReservationFailurePreventsWrite(t *testing.T) {
 		t.Fatalf("reservation failure did not fence write: %v", err)
 	}
 }
+
+func TestRestartAndDriftUseCurrentIDs(t *testing.T) {
+	ctx := context.Background()
+	d := &fakeDevice{entries: map[service.TranslationKey]Entry{}}
+	open := func() (Session, error) { return d, nil }
+	key := service.TranslationKey{VIP: netip.MustParseAddr("198.19.0.11"), Protocol: service.TCP, Port: 80}
+	tr := service.Translation{Key: key, Backends: []service.Backend{{Address: netip.MustParseAddr("192.0.2.11"), Port: 8080}}}
+	req := Request{
+		VIP:       key.VIP,
+		Desired:   []service.Service{{Owner: "test", Key: key, Backends: tr.Backends}},
+		Claimed:   []service.TranslationKey{key},
+		Authorize: func(context.Context) error { return nil },
+		Reserve:   func(context.Context, []service.TranslationKey) error { return errors.New("unexpected new claim") },
+	}
+	d.entries[key] = Entry{Translation: tr, ID: 100}
+	old := New(open, time.Hour)
+	if result, err := old.Sync(ctx, req); err != nil || !result.Verified {
+		t.Fatalf("initial sync: %+v %v", result, err)
+	}
+	old.Close()
+	// Device restarts with a different ID; no process-local cache survives.
+	d.entries[key] = Entry{Translation: tr, ID: 901}
+	next := New(open, time.Nanosecond)
+	defer next.Close()
+	if result, err := next.Sync(ctx, req); err != nil || !result.Verified || d.writes != 0 {
+		t.Fatalf("restart: %+v %v writes=%d", result, err, d.writes)
+	}
+	delete(d.entries, key)
+	if result, err := next.Sync(ctx, req); err != nil || result.Verified || d.writes != 1 {
+		t.Fatalf("drift repair: %+v %v writes=%d", result, err, d.writes)
+	}
+	if result, err := next.Sync(ctx, req); err != nil || !result.Verified || d.writes != 1 {
+		t.Fatalf("readback: %+v %v writes=%d", result, err, d.writes)
+	}
+	// A fresh dump before cleanup must use the newly assigned ID.
+	d.entries[key] = Entry{Translation: tr, ID: 902}
+	req.Desired, req.Cleanup = nil, true
+	if result, err := next.Sync(ctx, req); err != nil || !result.Verified || len(d.entries) != 0 {
+		t.Fatalf("cleanup current ID: %+v %v", result, err)
+	}
+}

@@ -276,6 +276,9 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 	}
 	// Only a successful dump after the last write can establish verification.
 	// ACK-derived cache entries alone are not verification evidence.
+	if err := req.Authorize(ctx); err != nil {
+		return result, err
+	}
 	result.Verified = !m.dirty[req.VIP]
 	return result, nil
 }

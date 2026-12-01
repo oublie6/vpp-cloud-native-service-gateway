@@ -123,7 +123,7 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, r.finalizeDevice(ctx, &v)
 	}
 	if r.Device == nil && ownsDevice(&v) {
-		return ctrl.Result{}, fmt.Errorf("device-owned resource requires device mode")
+		return ctrl.Result{}, errors.Join(fmt.Errorf("device-owned resource requires device mode"), r.deviceStatus(ctx, &v, false, false, false, "DeviceModeDisabled", "", 0))
 	}
 	periodic := ctrl.Result{RequeueAfter: 5 * time.Minute}
 	var checkSource func(context.Context) error
