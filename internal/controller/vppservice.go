@@ -11,6 +11,7 @@ import (
 	"time"
 
 	network "github.com/oublie6/vpp-cloud-native-service-gateway/api/v1alpha1"
+	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/dataplane"
 	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/kube"
 	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/service"
 	corev1 "k8s.io/api/core/v1"
@@ -44,6 +45,8 @@ type VPPServiceReconciler struct {
 	client.Client
 	APIReader         client.Reader
 	Planner           Planner
+	Device            *dataplane.Manager
+	DeviceID          string
 	AllowedNamespaces map[string]bool
 }
 
@@ -69,7 +72,9 @@ func (r *VPPServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int) e
 		For(&network.VPPService{}, builder.WithPredicates(predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
 			return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
 				!reflect.DeepEqual(e.ObjectOld.GetOwnerReferences(), e.ObjectNew.GetOwnerReferences()) ||
-				!reflect.DeepEqual(e.ObjectOld.GetDeletionTimestamp(), e.ObjectNew.GetDeletionTimestamp())
+				!reflect.DeepEqual(e.ObjectOld.GetDeletionTimestamp(), e.ObjectNew.GetDeletionTimestamp()) ||
+				!reflect.DeepEqual(e.ObjectOld.GetFinalizers(), e.ObjectNew.GetFinalizers()) ||
+				e.ObjectOld.GetAnnotations()[ClaimAnnotation] != e.ObjectNew.GetAnnotations()[ClaimAnnotation]
 		}})).
 		Watches(&corev1.Service{}, handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, obj client.Object) []reconcile.Request {
 			return r.requests(ctx, refKey(obj.GetNamespace(), obj.GetName()))
@@ -115,10 +120,22 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 	if !v.DeletionTimestamp.IsZero() {
-		return ctrl.Result{}, nil
+		return ctrl.Result{}, r.finalizeDevice(ctx, &v)
+	}
+	if r.Device == nil && ownsDevice(&v) {
+		return ctrl.Result{}, fmt.Errorf("device-owned resource requires device mode")
 	}
 	periodic := ctrl.Result{RequeueAfter: 5 * time.Minute}
+	var checkSource func(context.Context) error
 	fail := func(reason, message string) (ctrl.Result, error) {
+		if r.Device != nil {
+			var cleanupErr error
+			if ownsDevice(&v) {
+				_, cleanupErr = r.syncDevice(ctx, &v, nil, true, checkSource)
+			}
+			statusErr := r.deviceStatus(ctx, &v, false, false, false, reason, "", 0)
+			return ctrl.Result{RequeueAfter: deviceRecheck}, errors.Join(cleanupErr, statusErr)
+		}
 		return periodic, r.status(ctx, &v, false, false, reason, message, "", 0)
 	}
 	if err := validateResource(&v); err != nil {
@@ -128,9 +145,31 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	key := client.ObjectKey{Namespace: v.Spec.ServiceRef.Namespace, Name: v.Spec.ServiceRef.Name}
 	if err := r.APIReader.Get(ctx, key, &svc); err != nil {
 		if apierrors.IsNotFound(err) {
+			checkSource = func(ctx context.Context) error {
+				var current corev1.Service
+				if err := r.APIReader.Get(ctx, key, &current); apierrors.IsNotFound(err) {
+					return nil
+				} else if err != nil {
+					return err
+				}
+				return fmt.Errorf("Service appeared during cleanup")
+			}
 			return fail("ServiceNotFound", "referenced Service is missing")
 		}
+		if r.Device != nil {
+			return ctrl.Result{}, errors.Join(err, r.deviceStatus(ctx, &v, false, false, false, "SourceReadFailed", "", 0))
+		}
 		return ctrl.Result{}, err
+	}
+	checkSource = func(ctx context.Context) error {
+		var current corev1.Service
+		if err := r.APIReader.Get(ctx, key, &current); err != nil {
+			return err
+		}
+		if current.UID != svc.UID || current.ResourceVersion != svc.ResourceVersion {
+			return fmt.Errorf("Service changed before device operation")
+		}
+		return nil
 	}
 	if !svc.DeletionTimestamp.IsZero() {
 		return fail("ServiceDeleting", "referenced Service is deleting")
@@ -150,6 +189,9 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 	var slices discoveryv1.EndpointSliceList
 	if err := r.List(ctx, &slices, client.MatchingFields{EndpointIndex: refKey(key.Namespace, key.Name)}); err != nil {
+		if r.Device != nil {
+			return ctrl.Result{}, errors.Join(err, r.deviceStatus(ctx, &v, false, false, false, "EndpointReadFailed", "", 0))
+		}
 		return ctrl.Result{}, err
 	}
 	input := svc.DeepCopy()
@@ -179,6 +221,18 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	var count int32
 	for _, item := range desired {
 		count += int32(len(item.Backends))
+	}
+	if r.Device != nil {
+		// Persisted Goal007 hash is not evidence of actual device state.
+		result, err := r.syncDevice(ctx, &v, desired, false, checkSource)
+		if err != nil {
+			return ctrl.Result{}, errors.Join(err, r.deviceStatus(ctx, &v, true, false, false, "DeviceSyncFailed", hash, count))
+		}
+		reason := "AwaitingReadback"
+		if result.Verified {
+			reason = "DataplaneVerified"
+		}
+		return ctrl.Result{RequeueAfter: deviceRecheck}, r.deviceStatus(ctx, &v, true, true, result.Verified, reason, hash, count)
 	}
 	if v.Status.DesiredHash != hash || !meta.IsStatusConditionTrue(v.Status.Conditions, "Planned") {
 		if r.Planner == nil {

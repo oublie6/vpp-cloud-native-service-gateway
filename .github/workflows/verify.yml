@@ -35,7 +35,7 @@ jobs:
           go install sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.24.1
           export KUBEBUILDER_ASSETS="$(setup-envtest use -p path 1.36.2)"
           go test -count=1 -v ./internal/controller ./results/goal007/acceptance
-          go test -count=1 -race ./internal/controller ./results/goal007/acceptance
+          go test -count=1 -race ./internal/controller ./results/goal007/acceptance ./internal/dataplane
       - name: Goal007 generated artifacts
         run: |
           make generate manifests
