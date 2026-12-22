@@ -1,6 +1,6 @@
 # v0.2.0 Kubebuilder 云原生控制面设计
 
-> 2026-11-30 用户批准 v0.2 设计及 Goal007 启动。状态：设计基线，尚未实现或验收。v0.1.0 归档分支和 Goal001～006 证据保持不变。
+> 2026-11-30 用户批准 v0.2 设计及 Goal007 启动。当前进度见 [Goal008 自验](../results/goal008/acceptance.md)。v0.1.0 归档分支和 Goal001～006 证据保持不变。
 
 ## 1. 目标与边界
 
@@ -76,3 +76,11 @@ G007-03：可选 config/leader-election overlay 提供 vpp-system SA/RoleBinding
 ## 9. Goal008 实施细化
 
 设备模式显式启用（默认 planning-only），持久化 CR metadata 上的设备 ID/CR UID/translation key 归属账本与 cleanup finalizer；在首次设备副作用前用 API resourceVersion CAS 保存。未知实际 key 不自动接管，即使在隔离网段；同 VIP 未登记规则拒绝协调，其他 VIP 永不改动。仅持有独立设备的独占 writer 假设下，账本证明已预留 key；不声称 CNAT 提供 owner tag 或外部 fencing。设备 ID 与 socket 绑定由操作者保证；更换设备必须走显式迁移，不可直接复用账本。连接恢复后重新 dump 建立 ID 索引，RPC 失败或不确定结果使连接/cache 整体失效。增量写入 ACK 与下一批全量回读验证分离；删除须强制回读确认后才移除 finalizer。每次设备协调均校验 actual，不因持久化 Planned/Hash 跳过。没有跨 Kubernetes/VPP 原子事务，依赖单 writer、持久化账本和幂等恢复。
+
+## 10. Goal008 恢复与观测边界
+
+本轮用户专项授权 Codex 开发和自验。单设备 manager 串行化连接、dump 和写操作，排队期间可取消。生产默认每个 CR 5 秒复核，按需共享最近 15 秒内的全量观察。首次连接、重连、预留新 key、撤销端口及最终清理须重新 dump。清理在当前连接按 ID 删除，再回读确认，最后用 CR resourceVersion 释放旧 key。设备异常使整个连接索引失效。其他 CR 的状态可能要等下一次协调才反映故障。
+
+设备操作前直接读取 CR 和 Service 的 UID/RV，同时按 namespace 和 Service 标签复核 EndpointSlice 集合的 UID/RV。冲突或索引滞后会触发重试。这会增加 API 读取量，仍存在最后一次读取到 RPC 之间的竞争窗口。独占 writer、可信 CR 写权限、稳定设备身份是必要条件。
+
+Applied 表示已完成本轮写入或观察到一致状态，AppliedHash 此时才记录本轮 DesiredHash。写入 ACK 会把该 VIP 标记为待回读。Verified 只覆盖当前连接 dump 可观察到的配置，Ready 还要求引用有效且至少一个后端。它不保证后端健康、存量 session 或实际连通性。v24.10 的 translation details 未完整编码所有顶层 flags，限制见自验记录。
