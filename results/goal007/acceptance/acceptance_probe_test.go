@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/uuid"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -96,7 +97,7 @@ func TestAcceptanceForeignEndpointOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := &gatewaycontroller.VPPServiceReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader(), Planner: gatewaycontroller.LogPlanner{}}
-	if err := r.SetupWithManager(mgr, 4); err != nil {
+	if err := r.SetupNamed(mgr, 4, "vpp-service-"+string(uuid.NewUUID())); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)

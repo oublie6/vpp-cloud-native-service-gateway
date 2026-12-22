@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/service"
@@ -15,6 +14,9 @@ import (
 type Entry struct {
 	service.Translation
 	ID uint32
+	// 非 Maglev 规则须按当前 ID 删除后重建。无法安全识别的规则仅隔离所在 VIP。
+	Recreate    bool
+	Unsupported bool
 }
 
 // Session must not reconnect transparently. IDs are valid only in this session
@@ -45,7 +47,8 @@ type Result struct {
 }
 
 type Manager struct {
-	mu       sync.Mutex
+	gate     chan struct{}
+	blocked  map[netip.Addr]bool
 	open     OpenFunc
 	interval time.Duration
 	session  Session
@@ -60,7 +63,7 @@ func New(open OpenFunc, interval time.Duration) *Manager {
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	return &Manager{open: open, interval: interval}
+	return &Manager{gate: make(chan struct{}, 1), open: open, interval: interval}
 }
 
 func (m *Manager) invalidate() {
@@ -69,13 +72,14 @@ func (m *Manager) invalidate() {
 	}
 	m.session = nil
 	m.actual = nil
+	m.blocked = nil
 	m.dirty = nil
 	m.lastDump = time.Time{}
 }
 
 func (m *Manager) Close() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.gate <- struct{}{}
+	defer func() { <-m.gate }()
 	m.closed = true
 	m.invalidate()
 }
@@ -111,14 +115,15 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 		return err
 	}
 	next := make(map[netip.Addr]map[service.TranslationKey]Entry)
+	m.blocked = make(map[netip.Addr]bool)
 	ids := make(map[uint32]bool)
 	for _, entry := range entries {
 		if !service.IsManagedVIP(entry.Key.VIP) {
 			continue
 		}
-		if err := entry.Key.Validate(); err != nil {
-			m.invalidate()
-			return err
+		if entry.Unsupported || entry.Key.Validate() != nil {
+			m.blocked[entry.Key.VIP] = true
+			continue
 		}
 		if next[entry.Key.VIP] == nil {
 			next[entry.Key.VIP] = make(map[service.TranslationKey]Entry)
@@ -151,9 +156,16 @@ func keyLess(a, b service.TranslationKey) int {
 }
 
 func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	var result Result
+	select {
+	case m.gate <- struct{}{}:
+		defer func() { <-m.gate }()
+	case <-ctx.Done():
+		return result, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 	if !service.IsManagedVIP(req.VIP) || req.Authorize == nil || req.Reserve == nil {
 		return result, fmt.Errorf("invalid scoped request")
 	}
@@ -181,37 +193,41 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 			want[item.Key] = service.Translation{Key: item.Key, Backends: item.Backends}
 		}
 	}
-	if err := req.Authorize(ctx); err != nil {
-		return result, err
-	}
-	if err := m.refresh(ctx, req.Cleanup); err != nil {
-		return result, err
-	}
-	result.Epoch = m.epoch
-	have := m.actual[req.VIP]
-	for key := range have {
-		if !claimed[key] {
-			return result, fmt.Errorf("unknown translation at reserved VIP: %v", key)
-		}
-	}
 	var reserve []service.TranslationKey
 	for key := range want {
 		if !claimed[key] {
 			reserve = append(reserve, key)
 		}
 	}
-	if len(reserve) != 0 {
-		// Force an authoritative observation before claiming a new key. This
-		// is intentionally more expensive than normal updates of known keys.
-		if err := m.refresh(ctx, true); err != nil {
-			return result, err
+	// 新预留或撤销旧端口前必须获取当前连接的 ID，避免误删复用该 ID 的其他 VIP。
+	force := req.Cleanup || len(reserve) > 0
+	for key := range claimed {
+		if _, ok := want[key]; !ok {
+			force = true
 		}
-		have = m.actual[req.VIP]
-		for key := range have {
-			if !claimed[key] {
-				return result, fmt.Errorf("refusing to adopt preexisting translation: %v", key)
-			}
+	}
+	for _, entry := range m.actual[req.VIP] {
+		if entry.Recreate {
+			force = true
 		}
+	}
+	if err := req.Authorize(ctx); err != nil {
+		return result, err
+	}
+	if err := m.refresh(ctx, force); err != nil {
+		return result, err
+	}
+	result.Epoch = m.epoch
+	have := m.actual[req.VIP]
+	if m.blocked[req.VIP] {
+		return result, fmt.Errorf("unsupported translation at VIP %s", req.VIP)
+	}
+	for key := range have {
+		if !claimed[key] {
+			return result, fmt.Errorf("unknown translation at reserved VIP: %v", key)
+		}
+	}
+	if len(reserve) > 0 {
 		slices.SortFunc(reserve, keyLess)
 		if err := req.Authorize(ctx); err != nil {
 			return result, err
@@ -226,6 +242,43 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 	if have == nil {
 		have = make(map[service.TranslationKey]Entry)
 		m.actual[req.VIP] = have
+	}
+	var remove []service.TranslationKey
+	for key := range have {
+		if _, ok := want[key]; !ok || have[key].Recreate {
+			remove = append(remove, key)
+		}
+	}
+	slices.SortFunc(remove, keyLess)
+	for _, key := range remove {
+		if err := req.Authorize(ctx); err != nil {
+			return result, err
+		}
+		if err := m.session.DeleteID(ctx, have[key].ID); err != nil {
+			m.invalidate()
+			return result, err
+		}
+		delete(have, key)
+		m.dirty[req.VIP] = true
+		result.Changes++
+	}
+	if len(remove) > 0 || req.Cleanup {
+		if err := m.refresh(ctx, true); err != nil {
+			return result, err
+		}
+		have = m.actual[req.VIP]
+		if m.blocked[req.VIP] {
+			return result, fmt.Errorf("unsupported translation after deletion")
+		}
+		for key, entry := range have {
+			if _, ok := want[key]; !ok || !claimed[key] || entry.Recreate {
+				return result, fmt.Errorf("unexpected translation after deletion: %v", key)
+			}
+		}
+		if have == nil {
+			have = make(map[service.TranslationKey]Entry)
+			m.actual[req.VIP] = have
+		}
 	}
 	for _, item := range desired {
 		expected, ok := want[item.Key]
@@ -243,36 +296,13 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 			m.invalidate()
 			return result, err
 		}
+		if id == ^uint32(0) {
+			m.invalidate()
+			return result, fmt.Errorf("invalid translation ID")
+		}
 		have[item.Key] = Entry{Translation: expected, ID: id}
 		m.dirty[req.VIP] = true
 		result.Changes++
-	}
-	var remove []service.TranslationKey
-	for key := range have {
-		if _, ok := want[key]; !ok {
-			remove = append(remove, key)
-		}
-	}
-	slices.SortFunc(remove, keyLess)
-	for _, key := range remove {
-		if err := req.Authorize(ctx); err != nil {
-			return result, err
-		}
-		if err := m.session.DeleteID(ctx, have[key].ID); err != nil {
-			m.invalidate()
-			return result, err
-		}
-		delete(have, key)
-		m.dirty[req.VIP] = true
-		result.Changes++
-	}
-	if req.Cleanup {
-		if err := m.refresh(ctx, true); err != nil {
-			return result, err
-		}
-		if len(m.actual[req.VIP]) != 0 {
-			return result, fmt.Errorf("VIP not empty after cleanup")
-		}
 	}
 	// Only a successful dump after the last write can establish verification.
 	// ACK-derived cache entries alone are not verification evidence.

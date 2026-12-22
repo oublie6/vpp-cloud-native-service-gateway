@@ -42,6 +42,7 @@ func (r *VPPServiceReconciler) claims(v *network.VPPService) (deviceClaims, erro
 	if raw == "" || !controllerutil.ContainsFinalizer(v, DeviceFinalizer) {
 		return claim, fmt.Errorf("incomplete device ownership metadata")
 	}
+	claim = deviceClaims{}
 	if err := json.Unmarshal([]byte(raw), &claim); err != nil {
 		return claim, fmt.Errorf("invalid device ownership ledger: %w", err)
 	}
@@ -112,12 +113,17 @@ func (r *VPPServiceReconciler) syncDevice(ctx context.Context, v *network.VPPSer
 		if err := r.Update(ctx, next); err != nil {
 			return err
 		}
+		if next.UID != v.UID || !next.DeletionTimestamp.IsZero() || next.Spec != v.Spec ||
+			next.Status.ServiceUID != v.Status.ServiceUID || next.Annotations[ClaimAnnotation] != string(raw) ||
+			!controllerutil.ContainsFinalizer(next, DeviceFinalizer) {
+			return fmt.Errorf("reservation changed during admission")
+		}
 		*v = *next
 		return authorize(ctx)
 	}
 	opCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	return r.Device.Sync(opCtx, dataplane.Request{
+	result, err := r.Device.Sync(opCtx, dataplane.Request{
 		VIP:       vip,
 		Desired:   desired,
 		Claimed:   slices.Clone(claim.Keys),
@@ -125,6 +131,36 @@ func (r *VPPServiceReconciler) syncDevice(ctx context.Context, v *network.VPPSer
 		Authorize: authorize,
 		Cleanup:   cleanup,
 	})
+	if err != nil || cleanup || len(claim.Keys) == 0 {
+		return result, err
+	}
+	// Sync 对撤销的端口已强制回读。释放旧 key，防止将未来的外部规则误认为历史归属。
+	active := make(map[service.TranslationKey]bool)
+	for _, item := range desired {
+		if len(item.Backends) > 0 {
+			active[item.Key] = true
+		}
+	}
+	if len(active) == len(claim.Keys) {
+		return result, nil
+	}
+	claim.Keys = slices.DeleteFunc(claim.Keys, func(key service.TranslationKey) bool { return !active[key] })
+	next := v.DeepCopy()
+	if len(claim.Keys) == 0 {
+		delete(next.Annotations, ClaimAnnotation)
+		controllerutil.RemoveFinalizer(next, DeviceFinalizer)
+	} else {
+		raw, err := json.Marshal(claim)
+		if err != nil {
+			return result, err
+		}
+		next.Annotations[ClaimAnnotation] = string(raw)
+	}
+	if err := r.Update(opCtx, next); err != nil {
+		return result, err
+	}
+	*v = *next
+	return result, nil
 }
 
 func (r *VPPServiceReconciler) finalizeDevice(ctx context.Context, v *network.VPPService) error {

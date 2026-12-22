@@ -20,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/uuid"
 	"k8s.io/apimachinery/pkg/util/yaml"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -120,11 +121,11 @@ func TestManagerIntegration(t *testing.T) {
 	planner := &recordingPlanner{calls: map[string]int{}}
 	native := &NativeServiceReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader(), AllowedNamespaces: allowed}
 	vpp := &VPPServiceReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader(), Planner: planner, AllowedNamespaces: allowed}
-	if err := native.SetupWithManager(mgr, 4); err != nil {
+	if err := native.setupNamed(mgr, 4, "native-service-"+string(uuid.NewUUID())); err != nil {
 		cancel()
 		t.Fatal(err)
 	}
-	if err := vpp.SetupWithManager(mgr, 4); err != nil {
+	if err := vpp.SetupNamed(mgr, 4, "vpp-service-"+string(uuid.NewUUID())); err != nil {
 		cancel()
 		t.Fatal(err)
 	}

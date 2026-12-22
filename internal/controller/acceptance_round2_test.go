@@ -19,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/uuid"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -121,7 +122,7 @@ func TestRound2AuditLostEventAcrossPages(t *testing.T) {
 		v := obj.(*network.VPPService)
 		return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: v.Spec.ServiceRef.Namespace, Name: v.Spec.ServiceRef.Name}}}
 	})
-	if err := ctrl.NewControllerManagedBy(mgr).Named("round2-audit-only").
+	if err := ctrl.NewControllerManagedBy(mgr).Named("round2-audit-"+string(uuid.NewUUID())).
 		For(&corev1.Service{}, builder.WithPredicates(predicate.NewPredicateFuncs(func(client.Object) bool { return false }))).
 		WatchesRawSource(source.Channel(events, mapGenerated)).Complete(native); err != nil {
 		t.Fatal(err)

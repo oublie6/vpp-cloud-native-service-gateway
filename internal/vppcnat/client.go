@@ -207,14 +207,17 @@ func (c *Client) DumpEntries(ctx context.Context) ([]dataplane.Entry, error) {
 			continue
 		}
 		proto, ok := protocolFromAPI(item.IPProto)
-		if !ok || item.IsRealIP != 0 || item.LbType != cnat.CNAT_LB_TYPE_MAGLEV {
-			return nil, fmt.Errorf("unsupported translation at managed VIP %s", vip)
-		}
 		entry := dataplane.Entry{ID: item.ID, Translation: service.Translation{Key: service.TranslationKey{VIP: vip, Protocol: proto, Port: item.Vip.Port}}}
+		const static = interface_types.InterfaceIndex(^uint32(0))
+		// v24.10 cnat_translation_send_details 原样返回 ct_flags，bit 0 为 CNAT_TRK_ACTIVE。
+		const active = 1
+		entry.Unsupported = !ok || item.Vip.SwIfIndex != static || item.IsRealIP != 0
+		entry.Recreate = item.LbType != cnat.CNAT_LB_TYPE_MAGLEV
 		for _, path := range item.Paths {
 			addr, err := netip.ParseAddr(path.DstEp.Addr.String())
-			if err != nil || !addr.Is4() {
-				return nil, fmt.Errorf("invalid backend at VIP %s", vip)
+			if err != nil || !addr.Is4() || path.DstEp.SwIfIndex != static || path.SrcEp.SwIfIndex != static ||
+				path.SrcEp.Addr.String() != "0.0.0.0" || path.SrcEp.Port != 0 || path.Flags != active {
+				entry.Unsupported = true
 			}
 			entry.Backends = append(entry.Backends, service.Backend{Address: addr, Port: path.DstEp.Port})
 		}

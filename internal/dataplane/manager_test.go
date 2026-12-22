@@ -149,3 +149,108 @@ func TestRestartAndDriftUseCurrentIDs(t *testing.T) {
 		t.Fatalf("cleanup current ID: %+v %v", result, err)
 	}
 }
+
+// 模拟第二个端口提交后丢回复，及删除后丢回复。
+type faultSession struct {
+	*fakeDevice
+	closed   int
+	failDump bool
+}
+
+func (f *faultSession) Close() { f.closed++ }
+func (f *faultSession) DumpEntries(ctx context.Context) ([]Entry, error) {
+	if f.failDump {
+		return nil, context.DeadlineExceeded
+	}
+	return f.fakeDevice.DumpEntries(ctx)
+}
+func (f *faultSession) UpsertID(ctx context.Context, tr service.Translation) (uint32, error) {
+	f.loseAck = f.writes == 1
+	return f.fakeDevice.UpsertID(ctx, tr)
+}
+func (f *faultSession) DeleteID(ctx context.Context, id uint32) error {
+	if err := f.fakeDevice.DeleteID(ctx, id); err != nil {
+		return err
+	}
+	if f.writes == 3 {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func TestPartialCommitDeleteTimeoutAndIDReuse(t *testing.T) {
+	d := &faultSession{fakeDevice: &fakeDevice{entries: map[service.TranslationKey]Entry{}}}
+	m := New(func() (Session, error) { return d, nil }, time.Hour)
+	ctx := t.Context()
+	r := Request{VIP: netip.MustParseAddr("198.19.0.3"), Authorize: func(context.Context) error { return nil }, Reserve: func(context.Context, []service.TranslationKey) error { return errors.New("unexpected") }}
+	for _, p := range []service.Protocol{service.TCP, service.UDP} {
+		k := service.TranslationKey{VIP: r.VIP, Protocol: p, Port: 80}
+		r.Claimed = append(r.Claimed, k)
+		r.Desired = append(r.Desired, service.Service{Owner: "x", Key: k, Backends: []service.Backend{{Address: netip.MustParseAddr("192.0.2.3"), Port: 81}}})
+	}
+	if got, err := m.Sync(ctx, r); err == nil || got.Changes != 1 || d.closed != 1 {
+		t.Fatalf("partial %+v %v", got, err)
+	}
+	if got, err := m.Sync(ctx, r); err != nil || got.Epoch != 2 || !got.Verified || d.writes != 2 {
+		t.Fatalf("retry %+v %v", got, err)
+	}
+	k := r.Claimed[0]
+	old := d.entries[k]
+	other := k
+	other.VIP = netip.MustParseAddr("198.19.0.5")
+	d.entries[other] = Entry{ID: old.ID, Translation: service.Translation{Key: other}}
+	old.ID = 90
+	d.entries[k] = old
+	r.Desired = nil
+	if _, err := m.Sync(ctx, r); !errors.Is(err, context.DeadlineExceeded) || d.closed != 2 {
+		t.Fatal(err)
+	}
+	d.failDump = true
+	if _, err := m.Sync(ctx, r); err == nil || d.closed != 3 || d.writes != 3 {
+		t.Fatal("failed dump did not fence writes")
+	}
+	d.failDump = false
+	if got, err := m.Sync(ctx, r); err != nil || !got.Verified || got.Epoch != 4 || d.writes != 4 || len(d.entries) != 1 || d.entries[other].Key != other {
+		t.Fatalf("cleanup %+v %v %v", got, err, d.entries)
+	}
+	m.Close()
+	m.Close()
+	if _, err := m.Sync(ctx, r); err == nil || d.closed != 4 {
+		t.Fatal("closed manager reused")
+	}
+}
+
+func TestCanceledWaiter(t *testing.T) {
+	m := New(nil, 0)
+	m.gate <- struct{}{}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
+	defer cancel()
+	if _, err := m.Sync(ctx, Request{}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
+	}
+	<-m.gate
+	m.Close()
+}
+
+func TestIncompatibleVIPAndAlgorithmDrift(t *testing.T) {
+	d := &fakeDevice{entries: map[service.TranslationKey]Entry{}}
+	m := New(func() (Session, error) { return d, nil }, time.Hour)
+	defer m.Close()
+	k := service.TranslationKey{VIP: netip.MustParseAddr("198.19.0.8"), Protocol: service.TCP, Port: 80}
+	foreign := k
+	foreign.VIP = netip.MustParseAddr("198.19.0.9")
+	d.entries[foreign] = Entry{ID: 9, Unsupported: true, Translation: service.Translation{Key: foreign}}
+	backend := []service.Backend{{Address: netip.MustParseAddr("192.0.2.8"), Port: 8080}}
+	d.entries[k] = Entry{ID: 8, Recreate: true, Translation: service.Translation{Key: k, Backends: backend}}
+	r := Request{VIP: k.VIP, Claimed: []service.TranslationKey{k}, Desired: []service.Service{{Owner: "x", Key: k, Backends: backend}}, Authorize: func(context.Context) error { return nil }, Reserve: func(context.Context, []service.TranslationKey) error { return errors.New("unexpected") }}
+	if got, err := m.Sync(t.Context(), r); err != nil || got.Verified || got.Changes != 2 || d.entries[k].Recreate {
+		t.Fatalf("recreate %+v %v", got, err)
+	}
+	r.VIP = foreign.VIP
+	r.Claimed = nil
+	r.Desired = nil
+	r.Cleanup = true
+	if _, err := m.Sync(t.Context(), r); err == nil || len(d.entries) != 2 || d.writes != 2 {
+		t.Fatalf("unknown rule cleanup %v", err)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/uuid"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -85,6 +87,28 @@ func (d *lifecycleDevice) count() int {
 	return len(d.entries)
 }
 
+// 首次账本更新前提交并发元数据，使 API Server 真正拒绝过期 RV。
+type staleReservation struct {
+	client.Client
+	injected atomic.Bool
+	conflict atomic.Bool
+}
+
+func (c *staleReservation) Update(ctx context.Context, obj client.Object, opts ...client.UpdateOption) error {
+	if obj.GetAnnotations()[ClaimAnnotation] != "" && c.injected.CompareAndSwap(false, true) {
+		next := obj.(*network.VPPService).DeepCopy()
+		next.Annotations = map[string]string{"other": "preserve"}
+		next.Finalizers = nil
+		if err := c.Client.Update(ctx, next); err != nil {
+			return err
+		}
+		err := c.Client.Update(ctx, obj, opts...)
+		c.conflict.Store(apierrors.IsConflict(err))
+		return err
+	}
+	return c.Client.Update(ctx, obj, opts...)
+}
+
 func TestDeviceFinalizerLifecycle(t *testing.T) {
 	if os.Getenv("KUBEBUILDER_ASSETS") == "" {
 		t.Skip("envtest assets required")
@@ -121,10 +145,17 @@ func TestDeviceFinalizerLifecycle(t *testing.T) {
 	}
 	crKey := client.ObjectKey{Name: "vip-198-19-0-93"}
 	fake := &lifecycleDevice{entries: map[service.TranslationKey]dataplane.Entry{}}
+	cas := &staleReservation{Client: mgr.GetClient()}
+	writes := &conflictStatusClient{Client: cas}
+	var once sync.Once
 	fake.check = func(ctx context.Context) error {
 		var v network.VPPService
 		if err := api.Get(ctx, crKey, &v); err != nil {
 			return err
+		}
+		once.Do(func() { writes.once.Store(true) })
+		if !cas.conflict.Load() || v.Annotations["other"] != "preserve" {
+			return errors.New("CAS conflict lost")
 		}
 		if !controllerutil.ContainsFinalizer(&v, DeviceFinalizer) || v.Annotations[ClaimAnnotation] == "" {
 			return errors.New("device write before durable ledger/finalizer")
@@ -133,8 +164,8 @@ func TestDeviceFinalizerLifecycle(t *testing.T) {
 	}
 	device := dataplane.New(func() (dataplane.Session, error) { return fake, nil }, 20*time.Millisecond)
 	t.Cleanup(device.Close)
-	r := &VPPServiceReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader(), Device: device, DeviceID: "envtest-device"}
-	if err := r.SetupWithManager(mgr, 2); err != nil {
+	r := &VPPServiceReconciler{Client: writes, APIReader: mgr.GetAPIReader(), Device: device, DeviceID: "envtest-device"}
+	if err := r.SetupNamed(mgr, 2, "vpp-service-"+string(uuid.NewUUID())); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
@@ -169,6 +200,30 @@ func TestDeviceFinalizerLifecycle(t *testing.T) {
 		}
 		return meta.IsStatusConditionTrue(v.Status.Conditions, "Ready") && v.Status.AppliedHash == v.Status.DesiredHash && fake.count() == 1, nil
 	})
+	if writes.once.Load() || !cas.conflict.Load() {
+		t.Fatal("conflicts not exercised")
+	}
+	if err := api.Delete(ctx, slice); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() (bool, error) {
+		err := api.Get(ctx, crKey, v)
+		return fake.count() == 0 && !ownsDevice(v) && meta.IsStatusConditionFalse(v.Status.Conditions, "Ready") && meta.IsStatusConditionTrue(v.Status.Conditions, "Verified"), err
+	})
+	svc.Spec.Ports[0].Port = 9090
+	if err := api.Update(ctx, svc); err != nil {
+		t.Fatal(err)
+	}
+	slice.ResourceVersion = ""
+	slice.UID = ""
+	if err := api.Create(ctx, slice); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() (bool, error) {
+		err := api.Get(ctx, crKey, v)
+		claim, e := r.claims(v)
+		return e == nil && len(claim.Keys) == 1 && claim.Keys[0].Port == 9090 && fake.count() == 1 && meta.IsStatusConditionTrue(v.Status.Conditions, "Ready"), err
+	})
 	fake.setUnavailable(true)
 	if err := api.Delete(ctx, v); err != nil {
 		t.Fatal(err)
@@ -190,4 +245,14 @@ func TestDeviceFinalizerLifecycle(t *testing.T) {
 		return apierrors.IsNotFound(err) && fake.count() == 0, client.IgnoreNotFound(err)
 	})
 	t.Log("real API persisted claims before fake device write; failed cleanup retained finalizer; retry verified deletion")
+}
+
+func TestMissingLedgerIdentity(t *testing.T) {
+	r := &VPPServiceReconciler{DeviceID: "lab"}
+	for _, raw := range []string{`{"keys":[{}]}`, `{"uid":"one","keys":[{}]}`, `{"device":"lab","keys":[{}]}`, `{"device":"lab","uid":"other","keys":[{}]}`} {
+		v := &network.VPPService{ObjectMeta: metav1.ObjectMeta{UID: "one", Finalizers: []string{DeviceFinalizer}, Annotations: map[string]string{ClaimAnnotation: raw}}}
+		if _, err := r.claims(v); err == nil {
+			t.Fatalf("accepted %s", raw)
+		}
+	}
 }

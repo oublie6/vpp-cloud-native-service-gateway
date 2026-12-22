@@ -33,6 +33,11 @@ const (
 )
 
 func (r *NativeServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int) error {
+	return r.setupNamed(mgr, workers, "native-service")
+}
+
+// setupNamed 为同进程的不同 Manager 分配独立名称，保留 controller-runtime 的唯一性校验。
+func (r *NativeServiceReconciler) setupNamed(mgr ctrl.Manager, workers int, name string) error {
 	auditEvents := make(chan event.GenericEvent, 128)
 	audit := &orphanAudit{reader: r.APIReader, events: auditEvents, interval: 2 * time.Minute}
 	if err := mgr.Add(audit); err != nil {
@@ -49,7 +54,7 @@ func (r *NativeServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int
 		return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: v.Spec.ServiceRef.Namespace, Name: v.Spec.ServiceRef.Name}}}
 	})
 	return ctrl.NewControllerManagedBy(mgr).
-		Named("native-service").
+		Named(name).
 		For(&corev1.Service{}, builder.WithPredicates(predicate.Funcs{
 			CreateFunc: func(e event.CreateEvent) bool { return optedIn(e.Object) },
 			DeleteFunc: func(e event.DeleteEvent) bool { return optedIn(e.Object) },

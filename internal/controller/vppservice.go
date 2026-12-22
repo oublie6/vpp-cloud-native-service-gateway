@@ -67,8 +67,13 @@ func (r *VPPServiceReconciler) requests(ctx context.Context, key string) []recon
 }
 
 func (r *VPPServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int) error {
+	return r.SetupNamed(mgr, workers, "vpp-service")
+}
+
+// SetupNamed 为同进程的不同 Manager 分配独立名称，保留 controller-runtime 的唯一性校验。
+func (r *VPPServiceReconciler) SetupNamed(mgr ctrl.Manager, workers int, name string) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		Named("vpp-service").
+		Named(name).
 		For(&network.VPPService{}, builder.WithPredicates(predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
 			return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
 				!reflect.DeepEqual(e.ObjectOld.GetOwnerReferences(), e.ObjectNew.GetOwnerReferences()) ||
@@ -108,6 +113,8 @@ func (r *VPPServiceReconciler) status(ctx context.Context, v *network.VPPService
 	}
 	meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{Type: "Planned", Status: flag, Reason: reason, Message: message, ObservedGeneration: v.Generation})
 	meta.SetStatusCondition(&v.Status.Conditions, metav1.Condition{Type: "Ready", Status: metav1.ConditionFalse, Reason: "PlanningOnly", Message: "Goal007 never writes VPP", ObservedGeneration: v.Generation})
+	meta.RemoveStatusCondition(&v.Status.Conditions, "Applied")
+	meta.RemoveStatusCondition(&v.Status.Conditions, "Verified")
 	if reflect.DeepEqual(before.Status, v.Status) {
 		return nil
 	}
@@ -120,7 +127,11 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 	if !v.DeletionTimestamp.IsZero() {
-		return ctrl.Result{}, r.finalizeDevice(ctx, &v)
+		err := r.finalizeDevice(ctx, &v)
+		if err != nil {
+			err = errors.Join(err, r.deviceStatus(ctx, &v, false, false, false, "CleanupFailed", "", 0))
+		}
+		return ctrl.Result{}, err
 	}
 	if r.Device == nil && ownsDevice(&v) {
 		return ctrl.Result{}, errors.Join(fmt.Errorf("device-owned resource requires device mode"), r.deviceStatus(ctx, &v, false, false, false, "DeviceModeDisabled", "", 0))
@@ -131,7 +142,7 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		if r.Device != nil {
 			var cleanupErr error
 			if ownsDevice(&v) {
-				_, cleanupErr = r.syncDevice(ctx, &v, nil, true, checkSource)
+				_, cleanupErr = r.syncDevice(ctx, &v, nil, false, checkSource)
 			}
 			statusErr := r.deviceStatus(ctx, &v, false, false, false, reason, "", 0)
 			return ctrl.Result{RequeueAfter: deviceRecheck}, errors.Join(cleanupErr, statusErr)
@@ -181,6 +192,9 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return fail("UIDMismatch", "Service was recreated; delete and recreate VPPService to bind again")
 	}
 	if v.Status.ServiceUID == "" {
+		if ownsDevice(&v) {
+			return ctrl.Result{}, errors.Join(fmt.Errorf("missing persisted Service binding"), r.deviceStatus(ctx, &v, false, false, false, "MissingBinding", "", 0))
+		}
 		v.Status.ServiceUID = svc.UID
 		if err := r.Status().Update(ctx, &v); err != nil {
 			return ctrl.Result{}, err
@@ -193,6 +207,15 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			return ctrl.Result{}, errors.Join(err, r.deviceStatus(ctx, &v, false, false, false, "EndpointReadFailed", "", 0))
 		}
 		return ctrl.Result{}, err
+	}
+	if r.Device != nil {
+		checkService := checkSource
+		checkSource = func(ctx context.Context) error {
+			if err := checkService(ctx); err != nil {
+				return err
+			}
+			return verifyEndpoints(ctx, r.APIReader, key, slices.Items)
+		}
 	}
 	input := svc.DeepCopy()
 	if input.Annotations == nil {
@@ -244,4 +267,26 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 	}
 	return periodic, r.status(ctx, &v, true, true, "PlanComputed", "desired state computed without device writes", hash, count)
+}
+
+// 通过 API Server 复核索引快照，涵盖漏项、删除、同名重建与标签迁移。
+func verifyEndpoints(ctx context.Context, reader client.Reader, key client.ObjectKey, cached []discoveryv1.EndpointSlice) error {
+	var live discoveryv1.EndpointSliceList
+	if err := reader.List(ctx, &live, client.InNamespace(key.Namespace), client.MatchingLabels{discoveryv1.LabelServiceName: key.Name}); err != nil {
+		return err
+	}
+	versions := make(map[string]string, len(cached))
+	for i := range cached {
+		versions[string(cached[i].UID)] = cached[i].ResourceVersion
+	}
+	if len(versions) != len(live.Items) {
+		return fmt.Errorf("EndpointSlice set changed for %s", key)
+	}
+	for i := range live.Items {
+		item := &live.Items[i]
+		if rv, ok := versions[string(item.UID)]; !ok || rv != item.ResourceVersion {
+			return fmt.Errorf("EndpointSlice %s changed", item.Name)
+		}
+	}
+	return nil
 }
