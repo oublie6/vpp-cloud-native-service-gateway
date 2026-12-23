@@ -165,16 +165,21 @@ func keyLess(a, b service.TranslationKey) int {
 }
 
 func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
-	var result Result
-	queued := time.Now()
-	select {
-	case m.gate <- struct{}{}:
-		entered := time.Now()
-		waitSeconds.Observe(entered.Sub(queued).Seconds())
-		defer func() { <-m.gate; holdSeconds.Observe(time.Since(entered).Seconds()) }()
-	case <-ctx.Done():
-		return result, ctx.Err()
+	// 只读观察无需预授权。每次预留和设备副作用仍在锁内直接校验。
+	result, err := m.apply(ctx, req)
+	if err != nil {
+		return result, err
 	}
+	// WorkQueue 同 key 串行。最终状态复核只读取 API，不能阻塞其他 VIP 的设备访问。
+	if err := req.Authorize(ctx); err != nil {
+		result.Verified = false
+		return result, err
+	}
+	return result, nil
+}
+
+func (m *Manager) apply(ctx context.Context, req Request) (Result, error) {
+	var result Result
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
@@ -218,13 +223,19 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 			force = true
 		}
 	}
+	queued := time.Now()
+	select {
+	case m.gate <- struct{}{}:
+		entered := time.Now()
+		waitSeconds.Observe(entered.Sub(queued).Seconds())
+		defer func() { <-m.gate; holdSeconds.Observe(time.Since(entered).Seconds()) }()
+	case <-ctx.Done():
+		return result, ctx.Err()
+	}
 	for _, entry := range m.actual[req.VIP] {
 		if entry.Recreate {
 			force = true
 		}
-	}
-	if err := req.Authorize(ctx); err != nil {
-		return result, err
 	}
 	if err := m.refresh(ctx, force); err != nil {
 		return result, err
@@ -325,9 +336,6 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 	}
 	// Only a successful dump after the last write can establish verification.
 	// ACK-derived cache entries alone are not verification evidence.
-	if err := req.Authorize(ctx); err != nil {
-		return result, err
-	}
 	result.Verified = !m.dirty[req.VIP]
 	return result, nil
 }

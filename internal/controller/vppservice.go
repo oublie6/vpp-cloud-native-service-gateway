@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"reflect"
 	"time"
 
@@ -146,7 +147,7 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 				_, cleanupErr = r.syncDevice(ctx, &v, nil, false, checkSource)
 			}
 			statusErr := r.deviceStatus(ctx, &v, false, false, false, reason, "", 0)
-			return ctrl.Result{RequeueAfter: deviceRecheck}, errors.Join(cleanupErr, statusErr)
+			return ctrl.Result{RequeueAfter: deviceRecheck - time.Second/2 + rand.N(time.Second)}, errors.Join(cleanupErr, statusErr)
 		}
 		return periodic, r.status(ctx, &v, false, false, reason, message, "", 0)
 	}
@@ -256,7 +257,7 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		if result.Verified {
 			reason = "DataplaneVerified"
 		}
-		return ctrl.Result{RequeueAfter: deviceRecheck}, r.deviceStatus(ctx, &v, true, true, result.Verified, reason, hash, count)
+		return ctrl.Result{RequeueAfter: deviceRecheck - time.Second/2 + rand.N(time.Second)}, r.deviceStatus(ctx, &v, true, true, result.Verified, reason, hash, count)
 	}
 	if v.Status.DesiredHash != hash || !meta.IsStatusConditionTrue(v.Status.Conditions, "Planned") {
 		if r.Planner == nil {

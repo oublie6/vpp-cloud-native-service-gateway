@@ -225,7 +225,7 @@ func TestCanceledWaiter(t *testing.T) {
 	m.gate <- struct{}{}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 	defer cancel()
-	if _, err := m.Sync(ctx, Request{}); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := m.Sync(ctx, Request{VIP: netip.MustParseAddr("198.19.0.8"), Authorize: func(context.Context) error { return nil }, Reserve: func(context.Context, []service.TranslationKey) error { return nil }}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal(err)
 	}
 	<-m.gate
@@ -252,5 +252,27 @@ func TestIncompatibleVIPAndAlgorithmDrift(t *testing.T) {
 	r.Cleanup = true
 	if _, err := m.Sync(t.Context(), r); err == nil || len(d.entries) != 2 || d.writes != 2 {
 		t.Fatalf("unknown rule cleanup %v", err)
+	}
+}
+
+func TestReadbackValidationDoesNotHoldDeviceGate(t *testing.T) {
+	d := &fakeDevice{entries: map[service.TranslationKey]Entry{}}
+	m := New(func() (Session, error) { return d, nil }, time.Hour)
+	defer m.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	r := Request{VIP: netip.MustParseAddr("198.19.0.8"), Reserve: func(context.Context, []service.TranslationKey) error { return errors.New("unexpected") }}
+	r.Authorize = func(ctx context.Context) error {
+		other := r
+		other.VIP = netip.MustParseAddr("198.19.0.9")
+		other.Authorize = func(context.Context) error { return nil }
+		_, err := m.Sync(ctx, other)
+		return err
+	}
+	if res, err := m.Sync(ctx, r); err != nil || !res.Verified {
+		t.Fatalf("gate blocked another VIP: %v", err)
+	}
+	if d.dumps != 1 {
+		t.Fatal("expected shared dump")
 	}
 }

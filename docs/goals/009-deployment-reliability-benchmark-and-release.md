@@ -14,3 +14,5 @@
 ## 进度
 
 A/G 已建立离线构建、Kustomize 和私有 dockerd 双节点 kind。B 仪表基线为真实 envtest API、内存索引和 fake session。100 次稳态协调共 600 GET、200 LIST，0 PUT/PATCH，串行区合计 3.5482 秒。后续按同一 TestSteadyCost 对照。
+
+B 优化保留副作用前复核，最终复核移出锁，审计间隔加入 ±0.5 秒抖动。100 次稳态协调共 400 GET、100 LIST，锁内合计 0.896 毫秒。E 三档规模、两种模型、1/4 workers 共 132 行已逐项验证。A 镜像已真实启动，双节点 Ready，planning RBAC、命名空间和重复 writer 拒绝通过。C/D 发行版一 worker 首个 UDP 回包复现未经改写，限定 Goal006 候选和显式 input feature 的单 worker 本地、跨节点、双后端、缩容已通过。后续证据见 results/goal009。

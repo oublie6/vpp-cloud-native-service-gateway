@@ -157,6 +157,9 @@ func TestSteadyCost(t *testing.T) {
 		after[k] -= v
 	}
 	t.Logf("n=%d get=%d list=%d put=%d patch=%d other=%d qps=%.2f p50=%s p95=%s p99=%s alloc/op=%d B/op=%d gc=%d goroutines=%d metrics=%s", n, calls.get.Load(), calls.list.Load(), calls.put.Load(), calls.patch.Load(), calls.other.Load(), n/elapsed.Seconds(), durations[49], durations[94], durations[98], (b.Mallocs-a.Mallocs)/n, (b.TotalAlloc-a.TotalAlloc)/n, b.NumGC-a.NumGC, runtime.NumGoroutine(), fmt.Sprint(after))
+	if calls.get.Load() != 4*n || calls.list.Load() != n {
+		t.Fatal("steady API budget or authorization changed")
+	}
 	if calls.put.Load()+calls.patch.Load()+calls.other.Load() != 0 || dev.nextID != 1 || after["vpp_rpc_seconds_dump_count"] != 0 {
 		t.Fatal("unexpected steady operation")
 	}
