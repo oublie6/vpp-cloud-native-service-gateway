@@ -12,7 +12,7 @@ jobs:
   static-and-unit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
           go-version: '1.26.9'
@@ -53,6 +53,11 @@ jobs:
           grep -q -- '--confirm-exclusive-experiment' /tmp/vpp-device.yaml
           if grep -q -- '--device-socket' /tmp/vpp-goal007-render.yaml; then exit 1; fi
           git diff --check
+      - name: Goal009 sustained recovery and single device
+        run: |
+          python3 -B -m unittest discover -v -s scripts/goal009
+          go run ./scripts/goal009/scale -single -n 64 -workers 4 > /tmp/single.jsonl
+          test "$(wc -l < /tmp/single.jsonl)" = 12
       - name: Goal009 scale smoke
         run: |
           set -o pipefail

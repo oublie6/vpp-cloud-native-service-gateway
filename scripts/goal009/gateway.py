@@ -79,7 +79,7 @@ class Gateway:
             for f in (socket, cli):
                 f.unlink(missing_ok=True)
 
-    def start(self, dual=False):
+    def start(self, dual=False, queues=1, mark=lambda _: None):
         if self.process or socket.exists():
             raise RuntimeError("device still exists")
         plugins = root/"plugins"
@@ -110,8 +110,10 @@ plugins {{ path {plugins} }}
         wait(lambda: socket.exists() and cli.exists(), 15)
         os.chown(socket, 0, 65532)
         socket.chmod(0o660)
+        dump()
+        mark("api")
         for number, dev, subnet in ((101, "g9cl", 3), (102, "g9be", 2)):
-            ctl(f"create tap id {number} host-if-name {dev}")
+            ctl(f"create tap id {number} host-if-name {dev} num-rx-queues {queues}")
             ctl(f"set interface state tap{number} up")
             ctl(f"set interface ip address tap{number} 192.0.{subnet}.1/24")
         node("control-plane", "ip", "link", "set", "g9cl", "netns", str(os.getpid()))
@@ -123,11 +125,12 @@ plugins {{ path {plugins} }}
         node("control-plane", "ip", "route", "add", "192.0.3.0/24", "via", "192.0.2.1")
         ctl("ip route add 10.244.0.0/16 via 192.0.2.2 tap102")
         print(run(root/"probe", "feature"))
+        mark("routes")
         run("ping", "-c", "2", "-W", "1", "192.0.3.1")
         node("control-plane", "ping", "-c", "2", "-W", "1", "192.0.2.1")
         placement=ctl("show interface rx-placement")
         print(ctl("show version"), placement, flush=True)
-        if dual:
+        if dual and queues == 1:
             first,sep,second=placement.partition("Thread 2 (vpp_wk_1)")
             if not sep or "tap101 queue 0" not in first or "tap102 queue 0" not in second:
                 raise RuntimeError("unexpected dual worker placement")

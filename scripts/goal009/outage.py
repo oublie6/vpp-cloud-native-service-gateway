@@ -1,81 +1,153 @@
-"""跨故障窗口采样新流。应用超时、无路由和拒绝均计失败，不推算线速丢包。"""
+"""所有相对时间为 monotonic 秒。失败率只描述应用请求。"""
+import argparse
 import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from demo import activate, condition, crash, flow, ips, key, matches, pod, restart, stamp, update
-from gateway import Gateway, check, dump, kub, root, wait
+from demo import (activate, condition, crash, flow, ips, key, matches, operator,
+                  pod, restart, stamp, update)
+from gateway import Gateway, check, dump, kub, node, root, wait
+from recovery import Window, recovered, validate
 
 
-def trial(name, action):
-    start=time.monotonic()
-    def elapsed():
-        return round(time.monotonic()-start,3)
-    row={"event":name,"utc":stamp()}
-    done=threading.Event()
+def metrics(ip):
+    raw = node("control-plane", "curl", "-fsS", "--max-time", "2",
+               f"http://{ip}:8080/metrics")
+    return {k: float(v) for line in raw.splitlines()
+            if line.startswith(("vpp_session_", "vpp_rpc_seconds_count",
+                                "process_cpu_seconds_total ", "process_resident_memory_bytes "))
+            for k, v in [line.split()[:2]]}
+
+
+def trial(name, gw, args):
+    protocols = ("TCP", "UDP")
+    row = dict(event=name, utc=stamp(), preflight={})
+    for proto in protocols:
+        validate(*flow(proto))
+        row["preflight"][proto] = True
+    device = name in ("offline", "fixed")
+    if device:
+        ip = operator()["status"]["podIP"]
+        row["before"] = metrics(ip)
+        if not row["before"]["vpp_session_connected"]:
+            raise AssertionError(row)
+    windows = {p: Window() for p in protocols}
+    done = threading.Event()
+    lock = threading.Lock()
+    start = time.monotonic()
+
+    def now():
+        return round(time.monotonic()-start, 4)
+
+    def mark(field):
+        row[field] = now()
+
     def sampler(proto):
-        res=dict(sent=0,ok=0,duplicates=0)
         while not done.is_set():
-            res["sent"]+=1
             try:
-                label,dup=flow(proto,timeout=.3)
-                if label!="A":
-                    raise AssertionError(label)
-                res["ok"]+=1
-                res["duplicates"]+=dup
-                res.setdefault("first_ok",elapsed())
-                if "first_loss" in res:
-                    res.setdefault("first_recovered",elapsed())
+                validate(*flow(proto, timeout=.3))
+                ok = True
             except OSError:
-                res.setdefault("first_loss",elapsed())
+                ok = False
+            with lock:
+                windows[proto].sample(now(), ok, args.count, args.duration)
             done.wait(.1)
-        return res
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results={p:pool.submit(sampler,p) for p in ("TCP","UDP")}
+
+    def monitor():
+        while not done.is_set():
+            sample = metrics(ip)
+            if not sample["vpp_session_connected"]:
+                row.setdefault("detected", now())
+            if condition("Ready", "False"):
+                row.setdefault("unready", now())
+            elif "unready" in row and condition("Ready", "True"):
+                row.setdefault("ready_transition", now())
+            done.wait(.1)
+
+    def until(predicate):
+        while now() < args.timeout:
+            for f in jobs:
+                if f.done():
+                    f.result()
+            if predicate():
+                return
+            time.sleep(.05)
+        raise TimeoutError(row, {p: w.data for p, w in windows.items()})
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = []
         try:
-            row["inject"]=elapsed()
-            action(row,elapsed)
-            row["returned"]=elapsed()
-            wait(lambda:matches("A"))
-            row["actual"]=elapsed()
-            wait(lambda:condition("Ready","True"))
-            row["ready"]=elapsed()
-            time.sleep(.5)
+            mark("inject")
+            if device:
+                gw.stop()
+                mark("stopped")
+            jobs.extend(pool.submit(sampler, p) for p in protocols)
+            if device:
+                jobs.append(pool.submit(monitor))
+                if name == "offline":
+                    until(lambda: "unready" in row and "detected" in row)
+                else:
+                    time.sleep(max(0, row["stopped"] + 2 - now()))
+                mark("restart")
+                gw.start(mark=mark)
+            else:
+                (restart if name == "rollout" else crash)()
+            mark("returned")
+            until(lambda: matches("A"))
+            mark("actual")
+            until(lambda: condition("Ready", "True") and condition("Verified", "True"))
+            mark("ready")
+            until(lambda: recovered(windows))
+            if not matches("A") or len(dump()) != 2 or not condition("Ready", "True"):
+                raise AssertionError(row)
+            if device:
+                row["after"] = metrics(ip)
+                if row["after"]["vpp_session_epoch"] <= row["before"]["vpp_session_epoch"]:
+                    raise AssertionError("no new epoch")
         finally:
             done.set()
-        for proto,f in results.items():
-            row[proto]=f.result()
-            if not row[proto]["ok"] or ("first_loss" in row[proto] and "first_recovered" not in row[proto]):
-                raise AssertionError(row)
-    print(json.dumps(row),flush=True)
+        for f in jobs:
+            f.result()
+    for p, w in windows.items():
+        row[p] = w.data
+        w.data["request_failure_ratio"] = 1 - w.data["ok"]/w.data["sent"]
+        if device and "first_recovery" not in w.data:
+            raise AssertionError(row)
+    if not recovered(windows) or now() > args.timeout:
+        raise AssertionError(row)
+    print(json.dumps(row), flush=True)
     return row
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--count", type=int, default=20)
+    parser.add_argument("--duration", type=float, default=3)
+    parser.add_argument("--timeout", type=float, default=150)
+    args = parser.parse_args()
+    if not (args.count > 0 and 0 < args.duration < args.timeout <= 300):
+        parser.error("invalid window")
     check()
-    ips["A"]=pod("echo-a")["status"]["podIP"]
-    gw=Gateway()
-    def device(row,elapsed):
-        gw.stop()
-        wait(lambda:condition("Ready","False"))
-        row["detected"]=elapsed()
-        gw.start()
+    ips["A"] = pod("echo-a")["status"]["podIP"]
+    gw = Gateway()
     try:
         gw.start()
         activate()
         update("A")
-        kub("apply","-f","config/samples/networking_v1alpha1_vppservice.yaml")
-        wait(lambda:matches("A") and condition("Ready","True"))
-        rows=[trial("rollout",lambda *_:restart()),trial("kill",lambda *_:crash()),trial("vpp",device)]
-        (root/"outage.json").write_text(json.dumps(rows,indent=2))
+        kub("apply", "-f", "config/samples/networking_v1alpha1_vppservice.yaml")
+        wait(lambda: matches("A") and condition("Ready", "True"))
+        rows = []
+        for name in ["rollout", "kill"] + ["offline", "fixed"] * 3:
+            rows.append(trial(name, gw, args))
+            (root/"outage.json").write_text(json.dumps(rows, indent=2))
     finally:
         try:
-            kub("delete","vppservice",key,"--ignore-not-found",timeout=120)
+            kub("delete", "vppservice", key, "--ignore-not-found", timeout=120)
             if dump():
                 raise AssertionError("unexpected translations")
         finally:
             gw.close()
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     main()
