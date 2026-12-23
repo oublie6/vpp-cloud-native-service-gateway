@@ -4,6 +4,7 @@ set -euo pipefail
 [[ $(docker info --format '{{.DockerRootDir}}') == "$LAB/docker" ]]
 mkdir -p "$LAB/echo"
 CGO_ENABLED=0 go build -o "$LAB/echo/server" ./scripts/goal009/echo
+go build -o "$LAB/load" ./scripts/goal009/load
 go build -o "$LAB/probe" ./scripts/goal009/probe
 printf 'FROM scratch\nCOPY server /server\nUSER 65532:65532\nENTRYPOINT ["/server"]\n' >"$LAB/echo/Dockerfile"
 docker build --network none -t goal009/echo:dev "$LAB/echo"

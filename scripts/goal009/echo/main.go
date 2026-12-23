@@ -23,6 +23,7 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Print("backend ", string(name), " ready")
+	go serveStats()
 	go func() {
 		b := make([]byte, 2049)
 		b[0] = name[0]
@@ -34,7 +35,13 @@ func main() {
 			if i < 3 {
 				log.Printf("udp from %s bytes=%d", addr, n)
 			}
+			if receive(b[1 : n+1]) {
+				continue
+			}
 			if _, err := udp.WriteTo(b[:n+1], addr); err != nil {
+				receiver.Lock()
+				receiver.stats.SendErrors++
+				receiver.Unlock()
 				log.Print(err)
 			}
 		}
@@ -56,6 +63,7 @@ func main() {
 				if _, err := io.ReadFull(c, b[1:]); err != nil {
 					return
 				}
+				receive(b[1:])
 				if _, err := c.Write(b); err != nil {
 					return
 				}
