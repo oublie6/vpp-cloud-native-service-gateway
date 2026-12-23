@@ -483,8 +483,8 @@ func testScopedLeasePermissions(t *testing.T, ctx context.Context, env *envtest.
 		path string
 		obj  client.Object
 	}{
-		{"namespace.yaml", &corev1.Namespace{}},
-		{"service_account.yaml", &corev1.ServiceAccount{}},
+		{"../manager/namespace.yaml", &corev1.Namespace{}},
+		{"../manager/service_account.yaml", &corev1.ServiceAccount{}},
 		{"role.yaml", &rbacv1.Role{}},
 		{"role_binding.yaml", &rbacv1.RoleBinding{}},
 	} {

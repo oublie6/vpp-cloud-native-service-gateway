@@ -70,6 +70,7 @@ func (m *Manager) invalidate() {
 	if m.session != nil {
 		m.session.Close()
 	}
+	connected.Set(0)
 	m.session = nil
 	m.actual = nil
 	m.blocked = nil
@@ -104,12 +105,16 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 		}
 		m.session = s
 		m.epoch++
+		connected.Set(1)
+		epoch.Set(float64(m.epoch))
 		force = true
 	}
 	if !force && time.Since(m.lastDump) < m.interval {
 		return nil
 	}
+	start := time.Now()
 	entries, err := m.session.DumpEntries(ctx)
+	recordRPC("dump", start, err)
 	if err != nil {
 		m.invalidate()
 		return err
@@ -117,6 +122,7 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 	next := make(map[netip.Addr]map[service.TranslationKey]Entry)
 	m.blocked = make(map[netip.Addr]bool)
 	ids := make(map[uint32]bool)
+	paths := 0
 	for _, entry := range entries {
 		if !service.IsManagedVIP(entry.Key.VIP) {
 			continue
@@ -133,12 +139,15 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 			return fmt.Errorf("duplicate dataplane key or ID")
 		}
 		ids[entry.ID] = true
+		paths += len(entry.Backends)
 		entry.Backends = slices.Clone(entry.Backends)
 		next[entry.Key.VIP][entry.Key] = entry
 	}
 	m.actual = next
 	m.dirty = make(map[netip.Addr]bool)
 	m.lastDump = time.Now()
+	lastDump.SetToCurrentTime()
+	observed.Set(float64(paths))
 	return nil
 }
 
@@ -157,9 +166,12 @@ func keyLess(a, b service.TranslationKey) int {
 
 func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 	var result Result
+	queued := time.Now()
 	select {
 	case m.gate <- struct{}{}:
-		defer func() { <-m.gate }()
+		entered := time.Now()
+		waitSeconds.Observe(entered.Sub(queued).Seconds())
+		defer func() { <-m.gate; holdSeconds.Observe(time.Since(entered).Seconds()) }()
 	case <-ctx.Done():
 		return result, ctx.Err()
 	}
@@ -254,13 +266,17 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 		if err := req.Authorize(ctx); err != nil {
 			return result, err
 		}
-		if err := m.session.DeleteID(ctx, have[key].ID); err != nil {
+		start := time.Now()
+		err := m.session.DeleteID(ctx, have[key].ID)
+		recordRPC("delete", start, err)
+		if err != nil {
 			m.invalidate()
 			return result, err
 		}
 		delete(have, key)
 		m.dirty[req.VIP] = true
 		result.Changes++
+		repairs.Inc()
 	}
 	if len(remove) > 0 || req.Cleanup {
 		if err := m.refresh(ctx, true); err != nil {
@@ -291,7 +307,9 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 		if err := req.Authorize(ctx); err != nil {
 			return result, err
 		}
+		start := time.Now()
 		id, err := m.session.UpsertID(ctx, expected)
+		recordRPC("upsert", start, err)
 		if err != nil {
 			m.invalidate()
 			return result, err
@@ -303,6 +321,7 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 		have[item.Key] = Entry{Translation: expected, ID: id}
 		m.dirty[req.VIP] = true
 		result.Changes++
+		repairs.Inc()
 	}
 	// Only a successful dump after the last write can establish verification.
 	// ACK-derived cache entries alone are not verification evidence.

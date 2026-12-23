@@ -129,6 +129,7 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	if !v.DeletionTimestamp.IsZero() {
 		err := r.finalizeDevice(ctx, &v)
 		if err != nil {
+			dataplane.CleanupFailures.Inc()
 			err = errors.Join(err, r.deviceStatus(ctx, &v, false, false, false, "CleanupFailed", "", 0))
 		}
 		return ctrl.Result{}, err

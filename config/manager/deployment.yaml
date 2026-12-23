@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vpp-operator
+  namespace: vpp-system
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: vpp-operator}
+  template:
+    metadata:
+      labels: {app: vpp-operator}
+    spec:
+      serviceAccountName: vpp-operator
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: operator
+        image: goal009/operator:dev
+        imagePullPolicy: Never
+        args: ["--allowed-namespaces=gateway-demo", "--metrics-bind-address=:8080"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: ["ALL"]}
+        ports:
+        - {name: health, containerPort: 8081}
+        - {name: metrics, containerPort: 8080}
+        readinessProbe:
+          httpGet: {path: /readyz, port: health}
+          periodSeconds: 3
+        livenessProbe:
+          httpGet: {path: /healthz, port: health}
+          initialDelaySeconds: 10
+        resources:
+          requests: {cpu: 100m, memory: 96Mi}
+          limits: {cpu: "1", memory: 512Mi}

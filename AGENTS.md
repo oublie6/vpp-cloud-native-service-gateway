@@ -554,3 +554,7 @@ ChatGPT 负责开发与修复，Codex 仅独立验收，不负责业务实现。
 ## 23. 2026-12-01 Goal007 最终验收及 Goal008 执行授权
 
 Goal007 由 ChatGPT 最终技术验收 PASS（planning-only）：候选 04f5bf40，Round2 报告提交 cc10992a，CI 46388683833 SUCCESS。G007-01～03 关闭，保留未测边界。用户授权 ChatGPT 开发 [Goal008](docs/goals/008-incremental-dataplane-recovery.md)，Codex 仅独立验收。Goal009 未授权。允许实现 GoVPP adapter 和独立软件 VPP 实验用例；禁止连接在线 VPP、真实集群或修改宿主网络/系统 VPP/归档分支。默认规划模式；真实写入必须显式独立 socket、稳定设备 ID 和独占 writer 前提，不能以 CIDR 作为所有权。未通过 CI 或真实隔离测试不得声称设备成功。
+
+## 24. 2026-12-22 Goal009 专项授权
+
+Goal008 已通过开发自验。用户授权 Codex 在 [Goal009](docs/goals/009-deployment-reliability-benchmark-and-release.md) 范围内连续设计、开发、优化、隔离实验、自验、提交及推送 main。本节覆盖第 22、23 节旧分工与未授权状态。仅使用本轮独立设备和临时集群，保留宿主网络、在线 VPP、真实集群及 v0.1 归档。不发布镜像、tag 或 release，不创建 Goal010。

@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../default]
+patches:
+- target:
+    kind: Deployment
+    name: vpp-operator
+  patch: |-
+    - op: add
+      path: /spec/template/spec/nodeSelector
+      value: {kubernetes.io/hostname: g9-control-plane}
+    - op: add
+      path: /spec/template/spec/tolerations
+      value: [{key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}]
+    - op: add
+      path: /spec/template/spec/volumes
+      value:
+      - name: device
+        hostPath: {path: /var/local/goal009, type: Directory}
+    - op: add
+      path: /spec/template/spec/containers/0/volumeMounts
+      value: [{name: device, mountPath: /device}]
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --device-socket=/device/api.sock
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --device-id=goal009-kind
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --confirm-exclusive-experiment

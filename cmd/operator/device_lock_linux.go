@@ -14,18 +14,19 @@ func lockDeviceSocket(socket string) (string, func(), error) {
 	if err != nil {
 		return "", nil, err
 	}
-	path, err = filepath.EvalSymlinks(path)
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
 	if err != nil {
 		return "", nil, err
 	}
-	info, err := os.Stat(path)
-	if err != nil {
+	path = filepath.Join(dir, filepath.Base(path))
+	info, err := os.Lstat(path)
+	if err != nil && !os.IsNotExist(err) {
 		return "", nil, err
 	}
-	if info.Mode()&os.ModeSocket == 0 {
+	if err == nil && info.Mode()&os.ModeSocket == 0 {
 		return "", nil, fmt.Errorf("device path is not a Unix socket")
 	}
-	f, err := os.OpenFile(path+".operator.lock", os.O_CREATE|os.O_RDWR, 0600)
+	f, err := os.OpenFile(path+".operator.lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
 	if err != nil {
 		return "", nil, err
 	}
