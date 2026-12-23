@@ -141,7 +141,7 @@ def planning():
     for verb, resource, expected in (("get", "services", True), ("list", "endpointslices.discovery.k8s.io", True),
                                      ("update", "vppservices.networking.vpp.example.io", True),
                                      ("get", "secrets", False), ("delete", "services", False)):
-        ret = subprocess.run(["kubectl", "auth", "can-i", verb, resource, sa], capture_output=True, text=True)
+        ret = subprocess.run(["kubectl", "auth", "can-i", verb, resource, sa], capture_output=True, text=True, timeout=20)
         if ret.stdout.strip() != ("yes" if expected else "no"):
             raise AssertionError((resource, ret))
     kub("apply", "-f", "config/samples")
@@ -223,6 +223,8 @@ def interrupt_api():
 def evidence():
     for command in ("show cnat translation","show cnat session","show ip fib 10.244.0.0/16","show interface","show errors","show trace"):
         out=ctl(command)
+        if command == "show trace" and ("ip4-cnat-tx" not in out or "cnat-input-ip4" not in out):
+            raise AssertionError(out[:300])
         (root/(command.replace(" ","-").replace("/","-")+".txt")).write_text(out)
         print(command,len(out),out[:130],flush=True)
     print("dump",dump(),flush=True)
@@ -299,7 +301,7 @@ def main():
         measure("local","A",activate)
         lock_test()
         second()
-        ctl("trace add virtio-input 60")
+
         with socket.create_connection(addr,2) as old:
             if tcp_echo(old)!="A":
                 raise AssertionError("old session")
@@ -307,7 +309,13 @@ def main():
             observe_existing("existing TCP after replacement", old)
         verify_other()
         measure("scale-out","AB",lambda:update("AB"),32)
+        # 在同一配置下立即读取短 trace，避免跨后端切换引用历史对象。
+        ctl("clear trace")
+        ctl("trace add virtio-input 4")
+        if flow("UDP")[0] not in "AB":
+            raise AssertionError("trace backend")
         evidence()
+        ctl("clear trace")
         measure("scale-in","A",lambda:update("A"))
         kub("delete","pod","echo-b")
         backend("B")

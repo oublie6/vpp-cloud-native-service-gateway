@@ -56,6 +56,8 @@ def trial(name, gw, args):
     def monitor():
         while not done.is_set():
             sample = metrics(ip)
+            if "api" in row and "cnat" not in row and matches("A"):
+                mark("cnat")
             if not sample["vpp_session_connected"]:
                 row.setdefault("detected", now())
             if condition("Ready", "False"):
@@ -95,9 +97,14 @@ def trial(name, gw, args):
             mark("returned")
             until(lambda: matches("A"))
             mark("actual")
+            if device:
+                row.setdefault("cnat", row["actual"])
             until(lambda: condition("Ready", "True") and condition("Verified", "True"))
             mark("ready")
-            until(lambda: recovered(windows))
+            def stable():
+                with lock:
+                    return recovered(windows)
+            until(stable)
             if not matches("A") or len(dump()) != 2 or not condition("Ready", "True"):
                 raise AssertionError(row)
             if device:
@@ -136,6 +143,13 @@ def main():
         update("A")
         kub("apply", "-f", "config/samples/networking_v1alpha1_vppservice.yaml")
         wait(lambda: matches("A") and condition("Ready", "True"))
+        ip = operator()["status"]["podIP"]
+        idle = {"before": metrics(ip)}
+        start = time.monotonic()
+        time.sleep(10)
+        idle["after"] = metrics(ip)
+        idle["duration"] = time.monotonic()-start
+        (root/"idle.json").write_text(json.dumps(idle, indent=2))
         rows = []
         for name in ["rollout", "kill"] + ["offline", "fixed"] * 3:
             rows.append(trial(name, gw, args))
