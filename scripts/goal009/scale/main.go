@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/prometheus/client_golang/prometheus"
 	"net/netip"
 	"os"
 	"runtime"
@@ -23,20 +24,43 @@ import (
 	"k8s.io/client-go/util/workqueue"
 )
 
-const width = 64
+var width = 64
+var registry = prometheus.NewRegistry()
+
+func locks() (wait, hold float64) {
+	metrics, err := registry.Gather()
+	if err != nil {
+		panic(err)
+	}
+	for _, metric := range metrics {
+		switch metric.GetName() {
+		case "vpp_manager_wait_seconds":
+			wait = metric.Metric[0].Histogram.GetSampleSum()
+		case "vpp_manager_hold_seconds":
+			hold = metric.Metric[0].Histogram.GetSampleSum()
+		}
+	}
+	return
+}
 
 type device struct {
-	entries       map[service.TranslationKey]dataplane.Entry
-	mgr           *dataplane.Manager
-	id            uint32
-	writes, dumps int
-	dumpNS        int64
+	entries              map[service.TranslationKey]dataplane.Entry
+	mgr                  *dataplane.Manager
+	id                   uint32
+	writes, dumps, scans int
+	fail                 bool
+	dumpNS               int64
 }
 
 func (d *device) Close() {}
 func (d *device) DumpEntries(context.Context) ([]dataplane.Entry, error) {
 	start := time.Now()
 	d.dumps++
+	if d.fail {
+		d.fail = false
+		return nil, fmt.Errorf("injected disconnect")
+	}
+	d.scans += len(d.entries)
 	out := make([]dataplane.Entry, 0, len(d.entries))
 	for _, v := range d.entries {
 		out = append(out, v)
@@ -142,13 +166,17 @@ func run(n, workers int, model bool) {
 		d.restart()
 	}
 	for i := range objects {
-		objects[i] = object{logical: netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}), key: service.TranslationKey{VIP: netip.AddrFrom4([4]byte{198, 19, 0, byte(i%width + 1)}), Port: 80, Protocol: service.TCP}}
+		objects[i] = object{logical: netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}), key: service.TranslationKey{VIP: netip.AddrFrom4([4]byte{198, 19, byte((i%width + 1) >> 8), byte(i%width + 1)}), Port: 80, Protocol: service.TCP}}
 	}
-	for _, phase := range []string{"init", "steady", "one", "ten", "burst", "repeat", "slices", "delete", "recreate", "restart", "drift"} {
+	phases := []string{"init", "steady", "one", "ten", "burst", "repeat", "slices", "delete", "recreate", "restart", "drift"}
+	if single {
+		phases = append(phases, "epoch")
+	}
+	for _, phase := range phases {
 		count := n
 		switch phase {
 		case "one":
-			count = n / 100
+			count = max(1, n/100)
 		case "ten":
 			count = n / 10
 		case "delete", "recreate":
@@ -170,6 +198,7 @@ func run(n, workers int, model bool) {
 			devices[i].writes = 0
 			devices[i].dumps = 0
 			devices[i].dumpNS = 0
+			devices[i].scans = 0
 		}
 		q := workqueue.NewTyped[int]()
 		added := make([]time.Time, n)
@@ -178,7 +207,21 @@ func run(n, workers int, model bool) {
 		var a, b runtime.MemStats
 		runtime.ReadMemStats(&a)
 		c := cpu()
+		w0, h0 := locks()
 		start := time.Now()
+		if phase == "epoch" {
+			d := &devices[0]
+			d.fail = true
+			_, err := d.mgr.Sync(context.Background(), dataplane.Request{VIP: netip.MustParseAddr("198.19.255.254"), Cleanup: true, Reserve: func(context.Context, []service.TranslationKey) error { return nil }, Authorize: func(context.Context) error { return nil }})
+			if err == nil || d.fail {
+				panic("missing disconnect")
+			}
+			for k, e := range d.entries {
+				d.id++
+				e.ID = d.id
+				d.entries[k] = e
+			}
+		}
 		for i := 0; i < count; i++ {
 			k := i
 			if phase == "repeat" {
@@ -224,10 +267,12 @@ func run(n, workers int, model bool) {
 		elapsed := time.Since(start)
 		used := cpu() - c
 		runtime.ReadMemStats(&b)
-		writes, dumps, paths := 0, 0, 0
+		w1, h1 := locks()
+		scans, writes, dumps, paths := 0, 0, 0, 0
 		var dumpNS int64
 		for i := range devices {
 			d := &devices[i]
+			scans += d.scans
 			writes += d.writes
 			dumps += d.dumps
 			dumpNS += d.dumpNS
@@ -256,7 +301,7 @@ func run(n, workers int, model bool) {
 		if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
 			panic(err)
 		}
-		result := map[string]any{"model": model, "n": n, "workers": workers, "phase": phase, "paths": paths, "events": count, "depth": depth, "dedup": 1 - float64(depth)/float64(count), "input_rate": float64(count) / input.Seconds(), "qps": float64(depth) / elapsed.Seconds(), "seconds": elapsed.Seconds(), "p50_us": lat[depth/2], "p95_us": lat[depth*95/100], "p99_us": lat[depth*99/100], "queue_p95_us": wait[depth*95/100], "cpu_seconds": used, "heap_bytes": b.HeapAlloc, "max_rss_kib": usage.Maxrss, "gc": b.NumGC - a.NumGC, "alloc_op": (b.Mallocs - a.Mallocs) / uint64(depth), "goroutines": runtime.NumGoroutine(), "api": 0, "writes": writes, "dumps": dumps, "dump_ns": dumpNS, "retries": 0, "verified": n}
+		result := map[string]any{"scans": scans, "wait_s": w1 - w0, "hold_s": h1 - h0, "model": model, "n": n, "workers": workers, "phase": phase, "paths": paths, "events": count, "depth": depth, "dedup": 1 - float64(depth)/float64(count), "input_rate": float64(count) / input.Seconds(), "qps": float64(depth) / elapsed.Seconds(), "seconds": elapsed.Seconds(), "p50_us": lat[depth/2], "p95_us": lat[depth*95/100], "p99_us": lat[depth*99/100], "queue_p95_us": wait[depth*95/100], "cpu_seconds": used, "heap_bytes": b.HeapAlloc, "max_rss_kib": usage.Maxrss, "gc": b.NumGC - a.NumGC, "alloc_op": (b.Mallocs - a.Mallocs) / uint64(depth), "goroutines": runtime.NumGoroutine(), "api": 0, "writes": writes, "dumps": dumps, "dump_ns": dumpNS, "retries": 0, "verified": n}
 		if err := json.NewEncoder(os.Stdout).Encode(result); err != nil {
 			panic(err)
 		}
@@ -266,12 +311,22 @@ func run(n, workers int, model bool) {
 	}
 }
 
+var single bool
+
 func main() {
+	dataplane.RegisterMetrics(registry)
+	flag.BoolVar(&single, "single", false, "single fake device")
 	n := flag.Int("n", 1000, "logical services")
 	w := flag.Int("workers", 4, "workers")
 	model := flag.Bool("model", false, "memory only")
 	flag.Parse()
-	if *n < 100 || *n > 1<<24 || *w < 1 || *w > 64 {
+	if single {
+		if *model || *n > 65532 {
+			panic("invalid single")
+		}
+		width = *n
+	}
+	if *n < 64 || *n > 1<<24 || *w < 1 || *w > 64 {
 		panic("invalid size")
 	}
 	run(*n, *w, *model)
