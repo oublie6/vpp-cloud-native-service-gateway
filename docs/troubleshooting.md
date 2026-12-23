@@ -11,3 +11,11 @@
 Goal006：发行版 CNAT 在双 worker、TAP 分离 RX、后端零人为延迟时若首个 UDP 应答源为 backend 而非 VIP，检查 `tap101/tap102` RX placement、`show trace` 的逆向路径是否经过 `ip4-cnat-tx`、`show cnat session` 与客户端 /32 FIB。候选 patch 的构建/3×100 复验和常驻候选加载见 `results/goal006/README.md`；不能用后端 sleep 或单 worker 当修复。检查独立 VPP `/proc/<PID>/maps` 是否加载 `/var/lib/vpp-goal006/plugins/cnat_plugin.so`，后端报文入口是否启用 `cnat-input-ip4`。受控回退命令是 `scripts/goal006/deploy-cnat.sh rollback`；系统发行版插件文件未改。Goal005 插件异常回滚可显式运行 `scripts/goal006/test-plugin-rollback.sh`。
 
 VPP 24.10 的 `show interface rx-placement` 输出在本机含 `\r`；解析线程名时必须去掉它。本次脚本曾因此误判自动分离 RX 为未设置，重复执行 `set interface rx-placement` 后隔离 VPP 在 worker barrier 处 abort。Goal006 回归可设置 `GOAL006_REQUIRE_AUTO_RX=true`，仅核对两个 TAP 自动落在不同 worker，不触发动态迁移。
+
+## Goal009 隔离演示
+
+- 先查独立 kubeconfig、kind-g9、私有 DockerRootDir、两个 Node Ready 和本地镜像。默认 Never 拉取策略，镜像缺失检查 prepare.sh。只在 enter.sh 指定的实验环境查看 Pod 日志、describe 和 CR conditions。8081 的 /healthz、/readyz 是进程探针，设备成功以 Verified、实际 dump 和新流为准。
+- Planned 后没有规则时确认部署 overlay。若锁冲突先核对旧 Pod 退出和共享目录 inode。不可删除锁抢占、挂单个 socket 或改变 device ID 沿用账本。确认目录 1770、锁和 socket 0660、属组 65532。设备断开后恢复原独立实例、权限、接口、返回路由和 input feature，等待下一次观察。
+- 只有回包异常时同时比对后端日志、tap102 回程 trace、cnat-input-ip4、session 和源 VIP。看不到首包时先核对邻居与 FIB。发行版 worker 路径有已知反例。不要用 sleep 或跳首包掩盖。
+- CleanupFailed 时先恢复原设备及账本。未知 key 先做只读核对，禁止强删 Finalizer 或批量清空 CNAT。指标可通过实验 Pod 的 8080 /metrics 查看，--metrics-bind-address=0 可关闭，勿对外暴露。
+- 演示异常时先等退出处理。若包装进程被强制终止，核对本轮 /tmp/g9.* 目录中 pid、独立 net/mnt namespace、DockerRootDir 和 kubeconfig 后，仅向该目录写 stop 文件。核查 cluster.log 的 Deleted nodes、daemon.log 的 Daemon shutdown complete、实验 PID、挂载和 socket 消失后才清理该目录。不要对当前默认 context 执行删除或在宿主批量清路由。若只有历史日志，见 [本轮证据](../results/goal009/README.md)。

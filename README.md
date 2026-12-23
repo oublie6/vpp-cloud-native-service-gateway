@@ -2,7 +2,11 @@
 
 **项目状态：v0.1.0 实验/学习版已封版（2026-10-16）。** Goal001～006 的主要功能与证据已完成审查，Goal006 为限定 IPv4 TAP 场景的附条件验收，**不是生产级网关或已全面验证的 CNAT 修复**。详见 [封版记录](docs/RELEASE-v0.1.0.md)；固定快照见 [release/v0.1.0](https://github.com/oublie6/vpp-cloud-native-service-gateway/tree/release/v0.1.0)（归档分支，非 Git tag）。
 
-**当前主线（2026-12-22）**　v0.2 云原生控制面。Goal007 已验收，Goal008 代码候选已通过开发自验和 CI。[总体架构](docs/architecture-v0.2.md) · [Goal008](docs/goals/008-incremental-dataplane-recovery.md) · [验收证据](results/goal008/acceptance.md)。Goal009 仅规划，v0.1 归档不变。
+**当前主线（2026-12-23）**　v0.2.0 实验/学习版候选。Goal007～009 已完成控制面、独立设备协调和双节点 kind 开发验证。默认只规划，设备路径限定为独占的实验 VPP。v0.1 归档不变。
+
+[架构和报文路径](docs/architecture-v0.2.md) · [封版条件](docs/RELEASE-v0.2.0.md) · [演示](results/goal009/README.md) · [故障矩阵](results/goal009/acceptance.md) · [基准](docs/benchmark.md)
+
+从 default/echo 的 Service 和 EndpointSlice 生成期望后端，VPPService 声明独立 VIP，GoVPP 将增量变化写入 VPP。默认清单可用 `kubectl kustomize config/default` 离线检查。满足演示的隔离前提后，`bash scripts/goal009/lab.sh` 创建临时集群并验证访问、替换后端、重启和回收。单 worker 和双 worker 的报文结果依赖指定 CNAT 候选及回程 feature。10 万逻辑服务仅在模拟环境测量。
 
 一个面向 **云原生容器网络 / 云网络数据面研发** 的 VPP / GoVPP 学习与工程项目。
 
@@ -455,4 +459,4 @@ VPP Cloud-Native Service Gateway   ✅ v0.1.0 实验/学习版封版
 
 ### 当前 Goal（2026-12-22）
 
-Goal007 PASS（[Round2](results/goal007/acceptance-round2.md)，仅规划控制面）；[Goal008](docs/goals/008-incremental-dataplane-recovery.md) 完成增量协调和故障恢复自验，详见[报告](results/goal008/acceptance.md)及[隔离实验](results/goal008/README.md)。Goal009 仍未授权。
+Goal007 PASS（[Round2](results/goal007/acceptance-round2.md)，仅规划控制面）；[Goal008](docs/goals/008-incremental-dataplane-recovery.md) 完成增量协调和故障恢复自验，详见[报告](results/goal008/acceptance.md)及[隔离实验](results/goal008/README.md)。[Goal009](docs/goals/009-deployment-reliability-benchmark-and-release.md) 已完成开发自验工作。

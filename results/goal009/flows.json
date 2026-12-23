@@ -1,0 +1,259 @@
+[
+  {
+    "phase": "local",
+    "utc": "2026-12-23T00:14:32.908+00:00",
+    "expected": "A",
+    "action_ms": 4504.07,
+    "dump_ms": 4528.54,
+    "first_UDP_ms": 4532.2,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "A": 4
+    },
+    "first_TCP_ms": 4549.01,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "A": 4
+    },
+    "ready_ms": 19875.53
+  },
+  {
+    "phase": "remote",
+    "utc": "2026-12-23T00:14:59.319+00:00",
+    "expected": "B",
+    "action_ms": 164.42,
+    "dump_ms": 450.2,
+    "first_UDP_ms": 452.31,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "first_TCP_ms": 460.19,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "ready_ms": 15884.09,
+    "existing_tcp": "timeout"
+  },
+  {
+    "phase": "scale-out",
+    "utc": "2026-12-23T00:15:17.286+00:00",
+    "expected": "AB",
+    "action_ms": 454.79,
+    "dump_ms": 817.39,
+    "first_UDP_ms": 822.34,
+    "UDP": {
+      "sent": 32,
+      "duplicates": 0,
+      "A": 15,
+      "B": 17
+    },
+    "first_TCP_ms": 955.11,
+    "TCP": {
+      "sent": 32,
+      "duplicates": 0,
+      "A": 18,
+      "B": 14
+    },
+    "ready_ms": 16674.8
+  },
+  {
+    "phase": "scale-in",
+    "utc": "2026-12-23T00:15:56.802+00:00",
+    "expected": "A",
+    "action_ms": 390.15,
+    "dump_ms": 760.54,
+    "first_UDP_ms": 766.32,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "A": 4
+    },
+    "first_TCP_ms": 826.67,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "A": 4
+    },
+    "ready_ms": 16490.9
+  },
+  {
+    "phase": "recreated",
+    "utc": "2026-12-23T00:16:18.818+00:00",
+    "expected": "B",
+    "action_ms": 288.01,
+    "dump_ms": 382.25,
+    "first_UDP_ms": 396.19,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "first_TCP_ms": 428.5,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "ready_ms": 11290.05
+  },
+  {
+    "phase": "zero",
+    "utc": "2026-12-23T00:16:30.335+00:00",
+    "expected": "",
+    "action_ms": 463.13,
+    "dump_ms": 893.39,
+    "UDP": {
+      "sent": 2,
+      "duplicates": 0,
+      "loss": 2
+    },
+    "TCP": {
+      "sent": 2,
+      "duplicates": 0,
+      "loss": 2
+    },
+    "ready_ms": 5108.66
+  },
+  {
+    "phase": "restored",
+    "utc": "2026-12-23T00:16:35.444+00:00",
+    "expected": "B",
+    "action_ms": 228.23,
+    "dump_ms": 519.25,
+    "first_UDP_ms": 523.0,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "first_TCP_ms": 542.11,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "ready_ms": 15565.97
+  },
+  {
+    "phase": "rollout",
+    "utc": "2026-12-23T00:16:51.013+00:00",
+    "expected": "B",
+    "action_ms": 3402.3,
+    "dump_ms": 3436.04,
+    "first_UDP_ms": 3439.75,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "first_TCP_ms": 3459.53,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "ready_ms": 3641.99,
+    "existing_tcp": "B"
+  },
+  {
+    "phase": "crash",
+    "utc": "2026-12-23T00:16:54.656+00:00",
+    "expected": "B",
+    "action_ms": 2906.97,
+    "dump_ms": 2938.2,
+    "first_UDP_ms": 2940.59,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "first_TCP_ms": 2958.05,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "ready_ms": 3186.16
+  },
+  {
+    "phase": "api-watch",
+    "utc": "2026-12-23T00:16:57.842+00:00",
+    "expected": "A",
+    "action_ms": 11976.57,
+    "dump_ms": 12360.6,
+    "first_UDP_ms": 12362.84,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "A": 4
+    },
+    "first_TCP_ms": 12378.06,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "A": 4
+    },
+    "ready_ms": 15757.79
+  },
+  {
+    "phase": "churn",
+    "utc": "2026-12-23T00:17:13.601+00:00",
+    "expected": "B",
+    "action_ms": 6253.46,
+    "dump_ms": 6652.29,
+    "first_UDP_ms": 6655.57,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "first_TCP_ms": 6670.98,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "ready_ms": 16748.5
+  },
+  {
+    "phase": "restart-vpp",
+    "utc": "2026-12-23T00:17:30.357+00:00",
+    "expected": "B",
+    "action_ms": 18499.53,
+    "dump_ms": 18525.92,
+    "first_UDP_ms": 18528.94,
+    "UDP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "first_TCP_ms": 18580.07,
+    "TCP": {
+      "sent": 4,
+      "duplicates": 0,
+      "B": 4
+    },
+    "ready_ms": 34541.96,
+    "existing_tcp": "B"
+  },
+  {
+    "phase": "dual",
+    "utc": "2026-12-23T00:18:09.523+00:00",
+    "expected": "B",
+    "action_ms": 0.13,
+    "dump_ms": 10858.11,
+    "first_UDP_ms": 10867.17,
+    "UDP": {
+      "sent": 100,
+      "duplicates": 0,
+      "B": 100
+    },
+    "ready_ms": 26660.72
+  }
+]

@@ -1,0 +1,67 @@
+[
+  {
+    "event": "rollout",
+    "utc": "2026-12-23T00:19:24.802+00:00",
+    "inject": 0.008,
+    "returned": 4.176,
+    "actual": 4.202,
+    "ready": 4.412,
+    "TCP": {
+      "sent": 45,
+      "ok": 45,
+      "duplicates": 0,
+      "first_ok": 0.018
+    },
+    "UDP": {
+      "sent": 46,
+      "ok": 46,
+      "duplicates": 0,
+      "first_ok": 0.017
+    }
+  },
+  {
+    "event": "kill",
+    "utc": "2026-12-23T00:19:29.717+00:00",
+    "inject": 0.001,
+    "returned": 3.097,
+    "actual": 3.121,
+    "ready": 3.305,
+    "TCP": {
+      "sent": 35,
+      "ok": 35,
+      "duplicates": 0,
+      "first_ok": 0.011
+    },
+    "UDP": {
+      "sent": 36,
+      "ok": 36,
+      "duplicates": 0,
+      "first_ok": 0.009
+    }
+  },
+  {
+    "event": "vpp",
+    "utc": "2026-12-23T00:19:33.523+00:00",
+    "inject": 0.002,
+    "detected": 18.841,
+    "returned": 22.794,
+    "actual": 22.845,
+    "ready": 35.69,
+    "TCP": {
+      "sent": 323,
+      "ok": 125,
+      "duplicates": 0,
+      "first_loss": 0.301,
+      "first_ok": 20.884,
+      "first_recovered": 20.884
+    },
+    "UDP": {
+      "sent": 323,
+      "ok": 124,
+      "duplicates": 0,
+      "first_loss": 0.303,
+      "first_ok": 20.935,
+      "first_recovered": 20.935
+    }
+  }
+]

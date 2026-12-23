@@ -558,3 +558,5 @@ Goal007 由 ChatGPT 最终技术验收 PASS（planning-only）：候选 04f5bf40
 ## 24. 2026-12-22 Goal009 专项授权
 
 Goal008 已通过开发自验。用户授权 Codex 在 [Goal009](docs/goals/009-deployment-reliability-benchmark-and-release.md) 范围内连续设计、开发、优化、隔离实验、自验、提交及推送 main。本节覆盖第 22、23 节旧分工与未授权状态。仅使用本轮独立设备和临时集群，保留宿主网络、在线 VPP、真实集群及 v0.1 归档。不发布镜像、tag 或 release，不创建 Goal010。
+
+2026-12-23 Goal009 已完成开发、隔离实验与证据整理，详见 [自验](results/goal009/acceptance.md) 及 [v0.2.0 边界](docs/RELEASE-v0.2.0.md)。以最终 main 对应 verify 成功为封版条件。保留默认 planning-only、候选插件及显式回程 feature 限制。专项授权在本轮收尾后结束。

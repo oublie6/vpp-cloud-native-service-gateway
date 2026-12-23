@@ -2,11 +2,11 @@
 
 本目录保存项目各阶段 Goal、Codex 实现记录和 ChatGPT 验收结论。
 
-当前状态（2026-11-30）：**v0.2 云原生控制面专项已授权**。见 [总体设计](../architecture-v0.2.md)。
+当前状态（2026-12-23）见 [v0.2.0 实验版](../RELEASE-v0.2.0.md)。
 
-- [Goal007 — Kubebuilder 控制面基础](007-kubebuilder-control-plane-foundation.md)：开发中，首批代码待 CI 验证；Codex 独立验收尚未开始。
-- Goal008 — 增量数据面协调与可靠性：规划，未授权。
-- Goal009 — 部署、故障注入及规模测试：规划，未授权。
+- [Goal007](007-kubebuilder-control-plane-foundation.md) 已通过 planning-only 验收。
+- [Goal008](008-incremental-dataplane-recovery.md) 已完成增量协调、恢复和独立设备自验。
+- [Goal009](009-deployment-reliability-benchmark-and-release.md) 已完成部署、双节点、故障及规模实验。见[开发自验](../../results/goal009/acceptance.md)。
 
 以下为 v0.1.0 实验/学习版封版历史（2026-10-16）：
 
@@ -66,8 +66,8 @@ Goal006  ✅ ChatGPT 附条件验收：仅独立 VPP + IPv4 TAP + 显式 cnat-in
 - software TAP/AF_PACKET 结果不得表述为真实 NIC / line-rate 性能；
 - 不允许为了减少交互而一次性提前实现后续 Goal。
 
-## 2026-12-01 更新
+## 2026-12-01 历史快照
 
 - Goal007 PASS，见 [Round2](../../results/goal007/acceptance-round2.md) 与最终验收记录。
 - [Goal008](008-incremental-dataplane-recovery.md) 已授权开发，尚未验收。
-- Goal009 未授权。
+- 当时 Goal009 尚未授权，后续状态见文首。

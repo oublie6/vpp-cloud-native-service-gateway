@@ -1,6 +1,6 @@
 # v0.2.0 Kubebuilder 云原生控制面设计
 
-> 2026-11-30 用户批准 v0.2 设计及 Goal007 启动。当前进度见 [Goal008 自验](../results/goal008/acceptance.md)。v0.1.0 归档分支和 Goal001～006 证据保持不变。
+> 2026-11-30 用户批准 v0.2 设计及 Goal007 启动。当前进度见 [Goal009 自验](../results/goal009/acceptance.md)。v0.1.0 归档分支和 Goal001～006 证据保持不变。
 
 ## 1. 目标与边界
 
@@ -61,7 +61,7 @@ Goal009 单逻辑网关 Deployment，单活 replica、Recreate、固定节点、
 
 - Goal007：Kubebuilder 基础、CRD、双 Controller、索引、所有权和 fake/recording planner，真实 API envtest 证据；不访问在线 VPP。
 - Goal008（2026-12-01 已授权开发）：scoped diff、持久连接、cache epoch、Finalizer、恢复和独立 software VPP E2E。
-- Goal009（规划，未授权实施）：容器化、RBAC、单活部署/重启/故障注入、双节点回归、规模基准、v0.2 封版评审。
+- Goal009（2026-12-23 实验完成）：容器化、RBAC、单活部署/重启/故障注入、双节点回归、规模基准、v0.2 封版评审。
 
 每 Goal 由 ChatGPT 开发、修复并记录开发验证证据；Codex 独立验收且不修改业务实现，ChatGPT 根据验收结论决定下一 Goal。控制面 1k/10k/100k 基准使用独立模拟地址模型（当前 /16 不足十万独占 VIP），报告对象数、事件率、去重、收敛 P50/P95/P99、内存、队列及写调用；区分 fake 与真实 API 测试。真实 VPP TAP 只报告实测规模，保留 Goal006 的限定 IPv4 ingress feature 与 CNAT 候选补丁局限，禁止称硬件线速、十万真实 VIP 或普适修复。
 
@@ -71,7 +71,7 @@ G007-01：任何明确 Service owner 必须 v1/Name/UID 与目标一致；多 ow
 
 G007-02：Native 回收及切换改用 API Server 对不可变 spec.serviceRef.namespace/name 的 CRD selectableFields 查询（Kubernetes 1.36），分页、有界每页；不是将 informer 自定义 index 发给 API Server。仅 opt-in Service 的 add/delete/update（包含移除 annotation 的 old/new）及生成 CR 事件进入 Native queue，普通 Service 不永久 requeue。Leader-only 低频直接 API 分页审计（2分钟）把生成 CR 的来源 Service key 发入同一 WorkQueue，使用既有直接读及 UID/RV precondition 回收。没有跨对象事务，短暂竞争依赖后续协调；不宣称服务端字段查询 O(1)。
 
-G007-03：可选 config/leader-election overlay 提供 vpp-system SA/RoleBinding、最小 namespaced Lease 权限及既有 ClusterRole 绑定；明确 election namespace。未执行真实部署，Goal009 负责 HA 及实际数据面。
+G007-03：可选 config/leader-election overlay 提供 vpp-system SA/RoleBinding、最小 namespaced Lease 权限及既有 ClusterRole 绑定；明确 election namespace。Goal007 当时未执行真实部署。Goal009 验证单活恢复，未验证生产 HA。
 
 ## 9. Goal008 实施细化
 
@@ -79,8 +79,31 @@ G007-03：可选 config/leader-election overlay 提供 vpp-system SA/RoleBinding
 
 ## 10. Goal008 恢复与观测边界
 
-本轮用户专项授权 Codex 开发和自验。单设备 manager 串行化连接、dump 和写操作，排队期间可取消。生产默认每个 CR 5 秒复核，按需共享最近 15 秒内的全量观察。首次连接、重连、预留新 key、撤销端口及最终清理须重新 dump。清理在当前连接按 ID 删除，再回读确认，最后用 CR resourceVersion 释放旧 key。设备异常使整个连接索引失效。其他 CR 的状态可能要等下一次协调才反映故障。
+本轮用户专项授权 Codex 开发和自验。单设备 manager 串行化连接、dump 和写操作，排队期间可取消。Goal009 默认每个设备 CR 约 4.5～5.5 秒复核，按需共享最近 15 秒内的全量观察。首次连接、重连、预留新 key、撤销端口及最终清理须重新 dump。清理在当前连接按 ID 删除，再回读确认，最后用 CR resourceVersion 释放旧 key。设备异常使整个连接索引失效。其他 CR 的状态可能要等下一次协调才反映故障。
 
 设备操作前直接读取 CR 和 Service 的 UID/RV，同时按 namespace 和 Service 标签复核 EndpointSlice 集合的 UID/RV。冲突或索引滞后会触发重试。这会增加 API 读取量，仍存在最后一次读取到 RPC 之间的竞争窗口。独占 writer、可信 CR 写权限、稳定设备身份是必要条件。
 
 Applied 表示已完成本轮写入或观察到一致状态，AppliedHash 此时才记录本轮 DesiredHash。写入 ACK 会把该 VIP 标记为待回读。Verified 只覆盖当前连接 dump 可观察到的配置，Ready 还要求引用有效且至少一个后端。它不保证后端健康、存量 session 或实际连通性。v24.10 的 translation details 未完整编码所有顶层 flags，限制见自验记录。
+
+## 11. Goal009 部署与数据流
+
+```text
+Kubernetes API Server                                 独占实验设备
+Service annotation → NativeService Controller ──┐
+管理员显式创建 ─────────────────────────────────┴→ VPPService
+Service + EndpointSlice → cache/index → queue → VPPService Controller
+      ↑                                ↓ BuildDesired / Store
+      └── APIReader 复核、CAS 账本、Status ←┬─ 默认 LogPlanner
+                                            └─ Manager → GoVPP socket
+                                               ↑ dump       ↓ diff
+-----------------------------------------------┼------------┼--------
+client → TAP101 → IPv4 FIB → CNAT VIP / Maglev / session → TAP102
+   ↑                                                         ↓
+   └── VIP 源地址 ← cnat-input-ip4 ← 返回路由 ← Linux → A 或跨节点 B
+```
+
+Controller 按 Service 引用索引找到 CR，Slice 标签变化需处理旧、新映射。一个 VIP 的每组协议和服务端口映射一条 translation。后端地址和端口来自匹配的就绪 Slice，零后端撤销规则。默认工作队列按 key 合并事件，每个 Controller 默认 4 个并发协调，设备侧只有一个串行入口。事件立即入队，设备审计带抖动，多个 VIP 按需共享一次 15 秒观察。单次设备同步设 30 秒 context，阻塞中的底层连接建立仍受适配器自身超时约束。
+
+只读规划在设备锁外；需要改变设备时仍在串行区内直接复核身份及来源。最终 API 复核移到锁外，依赖同 key 串行以及 resourceVersion 条件更新。冲突交给队列重试。API 与设备之间仍有时间窗口。回读验证反映某次观察，不能排除随后的漂移。指标对修复和正常变更合并计数。
+
+[hostPath](https://kubernetes.io/docs/concepts/storage/volumes/#hostpath) 只在 device overlay 挂载 g9-control-plane 的 /var/local/goal009 到 /device。设备 ID goal009-kind，显式 --confirm-exclusive-experiment。目录 root:65532 模式 1770，api.sock 和 api.sock.operator.lock 为 root:65532 模式 0660。进程 UID/GID 65532 持有文件锁直到 Manager 关闭。目录稳定、socket 可替换，设备离线时也可先加锁。若更换目录、绕过协议、复用其他设备或引入不可信 writer，锁不再保证安全。默认部署不挂载设备。Lease 仅适用于规划模式。
