@@ -30,7 +30,7 @@ jobs:
         run: go test ./...
       - name: Go vet
         run: go vet ./...
-      - name: Goal007 and Goal008 envtest
+      - name: Goal007 to Goal009 envtest
         run: |
           go install sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.24.1
           KUBEBUILDER_ASSETS="$(setup-envtest use -p path 1.36.2)"
@@ -39,7 +39,7 @@ jobs:
           "$KUBEBUILDER_ASSETS/kube-apiserver" --version | grep -F 'v1.36.2'
           go test -tags goal008 -run '^$' ./internal/controller
           go test -count=1 -shuffle=on -v ./internal/controller ./results/goal007/acceptance
-          go test -count=1 -race ./internal/controller ./results/goal007/acceptance ./internal/dataplane
+          go test -count=1 -race ./internal/controller ./results/goal007/acceptance ./internal/dataplane ./cmd/operator
       - name: Goal007 generated artifacts
         run: |
           make generate manifests
@@ -49,7 +49,19 @@ jobs:
         run: |
           kubectl kustomize config/default > /tmp/vpp-goal007-render.yaml
           kubectl kustomize config/leader-election > /tmp/vpp-goal007-election-render.yaml
+          kubectl kustomize config/device > /tmp/vpp-device.yaml
+          grep -q -- '--confirm-exclusive-experiment' /tmp/vpp-device.yaml
+          if grep -q -- '--device-socket' /tmp/vpp-goal007-render.yaml; then exit 1; fi
           git diff --check
+      - name: Goal009 scale smoke
+        run: |
+          set -o pipefail
+          go run ./scripts/goal009/scale -n 1000 | python3 scripts/goal009/check_scale.py smoke
+      - name: Goal009 offline image build and startup
+        run: |
+          bash scripts/goal009/build.sh
+          test "$(docker inspect -f '{{.Config.User}}' goal009/operator:dev)" = "65532:65532"
+          docker run --rm --network none goal009/operator:dev --help
       - name: Shell syntax
         run: find scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - name: Python syntax
