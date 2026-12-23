@@ -3,8 +3,10 @@ package vppcnat
 import (
 	"context"
 	"fmt"
+	"go.fd.io/govpp/binapi/memclnt"
 	"io"
 	"net/netip"
+	"os"
 	"slices"
 
 	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/dataplane"
@@ -17,11 +19,17 @@ import (
 )
 
 type Client struct {
-	conn *core.Connection
-	api  cnat.RPCService
+	path   string
+	socket os.FileInfo
+	conn   *core.Connection
+	api    cnat.RPCService
 }
 
 func Connect(socket string) (*Client, error) {
+	info, err := os.Stat(socket)
+	if err != nil {
+		return nil, fmt.Errorf("stat API socket: %w", err)
+	}
 	conn, err := govpp.Connect(socket)
 	if err != nil {
 		return nil, fmt.Errorf("连接 VPP Binary API %s: %w", socket, err)
@@ -32,6 +40,7 @@ func Connect(socket string) (*Client, error) {
 		return nil, fmt.Errorf("创建 GoVPP channel: %w", err)
 	}
 	err = channel.CheckCompatiblity(
+		&memclnt.ControlPing{}, &memclnt.ControlPingReply{},
 		&cnat.CnatTranslationDump{}, &cnat.CnatTranslationDetails{},
 		&cnat.CnatTranslationUpdate{}, &cnat.CnatTranslationUpdateReply{},
 		&cnat.CnatTranslationDel{}, &cnat.CnatTranslationDelReply{},
@@ -41,7 +50,7 @@ func Connect(socket string) (*Client, error) {
 		conn.Disconnect()
 		return nil, fmt.Errorf("CNAT Binary API schema 不兼容: %w", err)
 	}
-	return &Client{conn: conn, api: cnat.NewServiceClient(conn)}, nil
+	return &Client{path: socket, socket: info, conn: conn, api: cnat.NewServiceClient(conn)}, nil
 }
 
 func (c *Client) Close() { c.conn.Disconnect() }
@@ -234,5 +243,18 @@ func (c *Client) DumpEntries(ctx context.Context) ([]dataplane.Entry, error) {
 
 func (c *Client) DeleteID(ctx context.Context, id uint32) error {
 	_, err := c.api.CnatTranslationDel(ctx, &cnat.CnatTranslationDel{ID: id})
+	return err
+}
+
+// 不使用自动重连，避免绕过 Manager 的 epoch 和 ID 索引失效。
+func (c *Client) Ping(ctx context.Context) error {
+	current, err := os.Stat(c.path)
+	if err != nil {
+		return fmt.Errorf("stat API socket: %w", err)
+	}
+	if !os.SameFile(c.socket, current) {
+		return fmt.Errorf("API socket replaced")
+	}
+	_, err = memclnt.NewServiceClient(c.conn).ControlPing(ctx, &memclnt.ControlPing{})
 	return err
 }

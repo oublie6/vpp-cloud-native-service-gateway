@@ -26,8 +26,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/manager"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+	"sigs.k8s.io/controller-runtime/pkg/source"
 )
 
 // Planner has no device write capability. Implementations must be concurrency-safe.
@@ -73,7 +75,7 @@ func (r *VPPServiceReconciler) SetupWithManager(mgr ctrl.Manager, workers int) e
 
 // SetupNamed 为同进程的不同 Manager 分配独立名称，保留 controller-runtime 的唯一性校验。
 func (r *VPPServiceReconciler) SetupNamed(mgr ctrl.Manager, workers int, name string) error {
-	return ctrl.NewControllerManagedBy(mgr).
+	b := ctrl.NewControllerManagedBy(mgr).
 		Named(name).
 		For(&network.VPPService{}, builder.WithPredicates(predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
 			return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
@@ -92,8 +94,18 @@ func (r *VPPServiceReconciler) SetupNamed(mgr ctrl.Manager, workers int, name st
 			}
 			return r.requests(ctx, keys[0])
 		})).
-		WithOptions(controller.Options{MaxConcurrentReconciles: workers}).
-		Complete(r)
+		WithOptions(controller.Options{MaxConcurrentReconciles: workers})
+	if r.Device != nil {
+		events := make(chan event.GenericEvent, 1)
+		b.WatchesRawSource(source.Channel(events, &handler.EnqueueRequestForObject{}))
+		if err := mgr.Add(manager.RunnableFunc(r.Device.RunHealth)); err != nil {
+			return err
+		}
+		if err := mgr.Add(manager.RunnableFunc(func(ctx context.Context) error { return r.deviceEvents(ctx, events) })); err != nil {
+			return err
+		}
+	}
+	return b.Complete(r)
 }
 
 func (r *VPPServiceReconciler) status(ctx context.Context, v *network.VPPService, resolved, planned bool, reason, message string, hash string, count int32) error {
@@ -250,6 +262,9 @@ func (r *VPPServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	if r.Device != nil {
 		// Persisted Goal007 hash is not evidence of actual device state.
 		result, err := r.syncDevice(ctx, &v, desired, false, checkSource)
+		if err == nil && !r.Device.Current(result.Epoch) {
+			err = fmt.Errorf("device epoch changed before status")
+		}
 		if err != nil {
 			return ctrl.Result{}, errors.Join(err, r.deviceStatus(ctx, &v, true, false, false, "DeviceSyncFailed", hash, count))
 		}
@@ -291,4 +306,36 @@ func verifyEndpoints(ctx context.Context, reader client.Reader, key client.Objec
 		}
 	}
 	return nil
+}
+
+// 事件仅提示重新读取，不能直接授权写入。单槽合并设备变化，缓存遍历限速，漏事件由周期复核补偿。
+func (r *VPPServiceReconciler) deviceEvents(ctx context.Context, out chan<- event.GenericEvent) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-r.Device.Changes():
+		}
+		var list network.VPPServiceList
+		if err := r.List(ctx, &list); err != nil {
+			ctrl.LoggerFrom(ctx).Error(err, "list VPPServices on device change")
+			continue
+		}
+		for i := range list.Items {
+			v := &list.Items[i]
+			if !ownsDevice(v) {
+				continue
+			}
+			select {
+			case <-ctx.Done():
+				return nil
+			case out <- event.GenericEvent{Object: v}:
+			}
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	}
 }

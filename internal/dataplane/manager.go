@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/oublie6/vpp-cloud-native-service-gateway/internal/service"
@@ -47,27 +48,36 @@ type Result struct {
 }
 
 type Manager struct {
-	gate     chan struct{}
-	blocked  map[netip.Addr]bool
-	open     OpenFunc
-	interval time.Duration
-	session  Session
-	epoch    uint64
-	lastDump time.Time
-	actual   map[netip.Addr]map[service.TranslationKey]Entry
-	dirty    map[netip.Addr]bool
-	closed   bool
+	gate        chan struct{}
+	blocked     map[netip.Addr]bool
+	open        OpenFunc
+	interval    time.Duration
+	session     Session
+	epoch       uint64
+	lastDump    time.Time
+	actual      map[netip.Addr]map[service.TranslationKey]Entry
+	dirty       map[netip.Addr]bool
+	closed      bool
+	dumpStarted time.Time
+	current     atomic.Uint64
+	changes     chan struct{}
+	retry       time.Time
+	backoff     time.Duration
+	recovering  bool
 }
 
 func New(open OpenFunc, interval time.Duration) *Manager {
 	if interval <= 0 {
 		interval = 15 * time.Second
 	}
-	return &Manager{gate: make(chan struct{}, 1), open: open, interval: interval}
+	return &Manager{changes: make(chan struct{}, 1), gate: make(chan struct{}, 1), open: open, interval: interval}
 }
 
 func (m *Manager) invalidate() {
 	if m.session != nil {
+		m.current.Store(0)
+		connected.Set(0)
+		m.notify()
 		m.session.Close()
 	}
 	connected.Set(0)
@@ -76,6 +86,7 @@ func (m *Manager) invalidate() {
 	m.blocked = nil
 	m.dirty = nil
 	m.lastDump = time.Time{}
+	m.dumpStarted = time.Time{}
 }
 
 func (m *Manager) Close() {
@@ -96,8 +107,13 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 		if m.open == nil {
 			return fmt.Errorf("dataplane connector missing")
 		}
+		if time.Now().Before(m.retry) {
+			return fmt.Errorf("device reconnect backoff")
+		}
 		s, err := m.open()
 		if err != nil {
+			m.backoff = min(2*time.Second, max(250*time.Millisecond, 2*m.backoff))
+			m.retry = time.Now().Add(m.backoff)
 			return err
 		}
 		if s == nil {
@@ -105,7 +121,7 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 		}
 		m.session = s
 		m.epoch++
-		connected.Set(1)
+		m.backoff = 0
 		epoch.Set(float64(m.epoch))
 		force = true
 	}
@@ -119,9 +135,9 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 		m.invalidate()
 		return err
 	}
-	next := make(map[netip.Addr]map[service.TranslationKey]Entry)
+	next := make(map[netip.Addr]map[service.TranslationKey]Entry, len(entries))
 	m.blocked = make(map[netip.Addr]bool)
-	ids := make(map[uint32]bool)
+	ids := make(map[uint32]bool, len(entries))
 	paths := 0
 	for _, entry := range entries {
 		if !service.IsManagedVIP(entry.Key.VIP) {
@@ -131,21 +147,36 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 			m.blocked[entry.Key.VIP] = true
 			continue
 		}
-		if next[entry.Key.VIP] == nil {
-			next[entry.Key.VIP] = make(map[service.TranslationKey]Entry)
-		}
-		if _, ok := next[entry.Key.VIP][entry.Key]; ok || ids[entry.ID] {
+		vip := entry.Key.VIP
+		if _, ok := next[vip][entry.Key]; ok || ids[entry.ID] || entry.ID == ^uint32(0) {
 			m.invalidate()
-			return fmt.Errorf("duplicate dataplane key or ID")
+			return fmt.Errorf("duplicate dataplane key or invalid/duplicate ID")
 		}
 		ids[entry.ID] = true
 		paths += len(entry.Backends)
+		if next[vip] == nil {
+			// 单端口常见路径只复用已逐字段匹配的桶。整表仍重新检查缺失、冲突及 ID。
+			prev := m.actual[vip]
+			if old, ok := prev[entry.Key]; ok && len(prev) == 1 && old.ID == entry.ID && old.Recreate == entry.Recreate && slices.Equal(old.Backends, entry.Backends) {
+				next[vip] = prev
+				continue
+			}
+			next[vip] = make(map[service.TranslationKey]Entry)
+		}
 		entry.Backends = slices.Clone(entry.Backends)
 		next[entry.Key.VIP][entry.Key] = entry
 	}
 	m.actual = next
 	m.dirty = make(map[netip.Addr]bool)
+	m.dumpStarted = start
 	m.lastDump = time.Now()
+	if m.current.Swap(m.epoch) == 0 {
+		connected.Set(1)
+		if m.epoch > 1 {
+			m.recovering = true
+			m.notify()
+		}
+	}
 	lastDump.SetToCurrentTime()
 	observed.Set(float64(paths))
 	return nil
@@ -174,6 +205,10 @@ func (m *Manager) Sync(ctx context.Context, req Request) (Result, error) {
 	if err := req.Authorize(ctx); err != nil {
 		result.Verified = false
 		return result, err
+	}
+	if !m.Current(result.Epoch) {
+		result.Verified = false
+		return result, fmt.Errorf("device epoch changed during authorization")
 	}
 	return result, nil
 }
@@ -217,7 +252,7 @@ func (m *Manager) apply(ctx context.Context, req Request) (Result, error) {
 		}
 	}
 	// 新预留或撤销旧端口前必须获取当前连接的 ID，避免误删复用该 ID 的其他 VIP。
-	force := req.Cleanup || len(reserve) > 0
+	force := req.Cleanup
 	for key := range claimed {
 		if _, ok := want[key]; !ok {
 			force = true
@@ -236,6 +271,10 @@ func (m *Manager) apply(ctx context.Context, req Request) (Result, error) {
 		if entry.Recreate {
 			force = true
 		}
+	}
+	// 仅共享本请求排队之后才启动的 dump。删除、重建及同 VIP 有未验证写入时不共享。
+	if len(reserve) > 0 && (!m.dumpStarted.After(queued) || m.dirty[req.VIP]) {
+		force = true
 	}
 	if err := m.refresh(ctx, force); err != nil {
 		return result, err

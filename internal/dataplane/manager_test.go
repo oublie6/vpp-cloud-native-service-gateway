@@ -276,3 +276,46 @@ func TestReadbackValidationDoesNotHoldDeviceGate(t *testing.T) {
 		t.Fatal("expected shared dump")
 	}
 }
+
+type pingDevice struct {
+	*fakeDevice
+	err   error
+	pings int
+}
+
+func (d *pingDevice) Ping(context.Context) error { d.pings++; return d.err }
+
+func TestHealthFence(t *testing.T) {
+	d := &pingDevice{fakeDevice: &fakeDevice{}}
+	m := New(func() (Session, error) { return d, nil }, time.Hour)
+	defer m.Close()
+	req := Request{VIP: netip.MustParseAddr("198.19.0.10"), Reserve: func(context.Context, []service.TranslationKey) error { return nil }, Authorize: func(context.Context) error { return nil }}
+	ctx := t.Context()
+	if _, err := m.Sync(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	for range 10 {
+		m.check(ctx)
+	}
+	if d.dumps != 1 || d.pings != 10 {
+		t.Fatalf("dumps %d pings %d", d.dumps, d.pings)
+	}
+	req.Authorize = func(context.Context) error {
+		d.err = errors.New("disconnected")
+		m.check(ctx)
+		if m.Current(1) || m.actual != nil || len(m.Changes()) != 1 {
+			t.Fatal("stale connection")
+		}
+		d.err = nil
+		m.check(ctx)
+		return nil
+	}
+	if res, err := m.Sync(ctx, req); err == nil || res.Verified || !m.Current(2) || d.dumps != 2 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := m.RunHealth(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
