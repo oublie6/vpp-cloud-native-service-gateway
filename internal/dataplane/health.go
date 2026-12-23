@@ -37,6 +37,8 @@ func (m *Manager) check(ctx context.Context) {
 	if m.closed || m.epoch == 0 {
 		return
 	}
+	ctx, cancelCheck := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelCheck()
 	if m.session == nil {
 		_ = m.refresh(ctx, true)
 		return

@@ -1,0 +1,19 @@
+{
+  "before": {
+    "process_cpu_seconds_total": 0.28,
+    "process_resident_memory_bytes": 33861632.0,
+    "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 2.0,
+    "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 2.0,
+    "vpp_session_connected": 1.0,
+    "vpp_session_epoch": 1.0
+  },
+  "after": {
+    "process_cpu_seconds_total": 0.32,
+    "process_resident_memory_bytes": 34332672.0,
+    "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 2.0,
+    "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 2.0,
+    "vpp_session_connected": 1.0,
+    "vpp_session_epoch": 1.0
+  },
+  "duration": 10.083951471140608
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"sync"
 	"testing"
 	"time"
 
@@ -317,5 +318,46 @@ func TestHealthFence(t *testing.T) {
 	cancel()
 	if err := m.RunHealth(ctx); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestNewClaimMustObserveLateForeignKey(t *testing.T) {
+	d := &fakeDevice{entries: map[service.TranslationKey]Entry{}}
+	m := New(func() (Session, error) { return d, nil }, time.Hour)
+	defer m.Close()
+	vip := netip.MustParseAddr("198.19.0.9")
+	k := service.TranslationKey{VIP: vip, Protocol: service.UDP, Port: 80}
+	r := Request{VIP: vip, Authorize: func(context.Context) error { return nil }, Reserve: func(context.Context, []service.TranslationKey) error { t.Fatal("reserved foreign key"); return nil }}
+	if _, err := m.Sync(t.Context(), r); err != nil {
+		t.Fatal(err)
+	}
+	d.entries[k] = Entry{Translation: service.Translation{Key: k}, ID: 42}
+	r.Desired = []service.Service{{Owner: "test", Key: k, Backends: []service.Backend{{Address: netip.MustParseAddr("192.0.2.1"), Port: 80}}}}
+	if _, err := m.Sync(t.Context(), r); err == nil || d.dumps != 2 || d.writes != 0 {
+		t.Fatalf("foreign rule %v dumps %d", err, d.dumps)
+	}
+}
+
+func TestConcurrentHealthShutdown(t *testing.T) {
+	d := &pingDevice{fakeDevice: &fakeDevice{}}
+	m := New(func() (Session, error) { return d, nil }, time.Hour)
+	ctx := t.Context()
+	r := Request{VIP: netip.MustParseAddr("198.19.0.9"), Authorize: func(context.Context) error { return nil }, Reserve: func(context.Context, []service.TranslationKey) error { return nil }}
+	if _, err := m.Sync(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for range 20 {
+				m.check(ctx)
+				_, _ = m.Sync(ctx, r)
+			}
+		})
+	}
+	wg.Go(m.Close)
+	wg.Wait()
+	if m.current.Load() != 0 || m.session != nil {
+		t.Fatal("session survived shutdown")
 	}
 }
