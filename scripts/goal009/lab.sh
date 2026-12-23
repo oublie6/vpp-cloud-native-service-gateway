@@ -12,7 +12,7 @@ docker image inspect kindest/node:v1.33.1 >/dev/null
 go list -deps -test ./... >/dev/null
 d=$(mktemp -d /tmp/g9.XXXXXXXX)
 export_results(){
-  for result in "$d"/{flows.json,outage.json,idle.json,calibration.json,comparison.json,perf.jsonl,q?w?.json}; do
+  for result in "$d"/{flows.json,outage.json,idle.json,calibration.json,collision.jsonl,comparison.json,perf.jsonl,q?w?.json}; do
     if [[ -f $result ]]; then cp -- "$result" "$RESULT_DIR/"; fi
   done
 }

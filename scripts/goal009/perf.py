@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import time
 
@@ -85,10 +86,15 @@ def stats(run_id, reset=False):
                            f"http://{ips['A']}:8081/?id={run_id}"))
 
 
+def select_path(gw, path):
+    if path == "C":
+        run("ip", "route", "replace", ips["A"]+"/32", "via", "192.0.3.1", "src", "192.0.3.3")
+    if path == "A":
+        run("ip", "route", "replace", ips["A"]+"/32", "via", gw.gw)
+
+
 def sample(gw, tasks, path, dst, config, seconds, rate, size, flows, window, mode):
-    if path in "AC":
-        hop = "192.0.3.1" if path == "C" else gw.gw
-        run("ip", "route", "replace", ips["A"]+"/32", "via", hop)
+    select_path(gw, path)
     if flow("TCP" if mode in ("new", "long") else "UDP", dst)[0] != "A":
         raise AssertionError("warmup")
     run_id = time.monotonic_ns()
@@ -136,13 +142,14 @@ def topology(gw, config, destinations, tasks):
     info["service"] = run("docker", "exec", "g9-control-plane", "iptables-save", "-t", "nat")
     info["service"] = [x for x in info["service"].splitlines() if "default/echo" in x][:10]
     for path, dst in destinations.items():
-        if path in "AC":
-            run("ip", "route", "replace", ips["A"]+"/32", "via",
-                "192.0.3.1" if path == "C" else gw.gw)
+        select_path(gw, path)
         ctl("clear trace")
         ctl("trace add virtio-input 12")
-        if flow("UDP", dst) != ("A", 0):
-            raise AssertionError(path)
+        try:
+            if flow("UDP", dst) != ("A", 0):
+                raise AssertionError(path)
+        except Exception as exc:
+            raise AssertionError((config, path, dst)) from exc
         trace = ctl("show trace")
         # 双 worker 输出按线程分组，先按报文分隔，再按实际出口判断方向。
         packets = []
@@ -167,6 +174,24 @@ def topology(gw, config, destinations, tasks):
                      node("control-plane", "ip", "-o", "link", "show", "g9be").split("link/")[0].strip()]
     info["session"] = ctl("show cnat session")[:600]
     (root/(config+".json")).write_text(json.dumps(info, indent=2))
+
+
+def collision(config):
+    # 单独的负例，不计入性能矩阵。保持同一个 UDP socket，先经过 VIP，再用 PodIP。
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+        client.bind(("192.0.3.2", 27001))
+        client.settimeout(2)
+        outcomes = []
+        for dst in (addr, (ips["A"], 8080)):
+            payload = os.urandom(64)
+            client.sendto(payload, dst)
+            data, peer = client.recvfrom(2048)
+            if data != b"A"+payload or (dst == addr and peer != addr):
+                raise AssertionError((dst, peer, "collision probe"))
+            outcomes.append(dict(dst=dst, peer=peer, correct=dst == peer))
+        with (root/"collision.jsonl").open("a") as out:
+            print(json.dumps(dict(config=config, src=client.getsockname(), results=outcomes)), file=out)
+        print("same UDP socket", config, outcomes, flush=True)
 
 
 def calibration():
@@ -236,6 +261,9 @@ def main():
                 for _ in range(300):
                     if flow("UDP") != ("A", 0):
                         raise AssertionError("dual first packet")
+            # 同一客户端为纯路由流量保留独立源地址，避免与 VIP 流量产生相同回程元组。
+            run("ip", "addr", "add", "192.0.3.3/32", "dev", "g9cl")
+            run("ping", "-I", "192.0.3.3", "-c", "2", "-W", "1", "192.0.3.1")
             tasks = threads(gw)
             gw.original = {t: os.sched_getaffinity(t) for t in tasks}
             topology(gw, config, dest, tasks)
@@ -250,6 +278,8 @@ def main():
             for proto in ("TCP", "UDP"):
                 if flow(proto) != ("A", 0):
                     raise AssertionError("post-load echo")
+            select_path(gw, "C")
+            collision(config)
             kub("delete", "vppservice", key, timeout=120)
             if dump():
                 raise AssertionError("residual translations")
