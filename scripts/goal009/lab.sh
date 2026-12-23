@@ -11,9 +11,18 @@ if [[ -n ${RESULT_DIR:-} ]]; then mkdir -m 700 -- "$RESULT_DIR"; fi
 docker image inspect kindest/node:v1.33.1 >/dev/null
 go list -deps -test ./... >/dev/null
 d=$(mktemp -d /tmp/g9.XXXXXXXX)
+export_results(){
+  for result in "$d"/{flows.json,outage.json,idle.json,calibration.json,comparison.json,perf.jsonl,q?w?.json}; do
+    if [[ -f $result ]]; then cp -- "$result" "$RESULT_DIR/"; fi
+  done
+}
 cleanup(){
   local rc=$?
   if ((rc)) && [[ -f $d/vpp.log ]]; then tail -40 "$d/vpp.log" >&2; fi
+  if ((rc)) && [[ -n ${RESULT_DIR:-} ]]; then
+    touch "$RESULT_DIR/FAILED"
+    export_results
+  fi
   touch "$d/stop"
   if [[ -n ${child:-} ]]; then
     wait "$child" || { cat "$d/cluster.log" >&2; echo "inspect $d" >&2; return 1; }
@@ -54,8 +63,4 @@ for result in "$d"/*.json; do
 done
 [[ ! -e $d/device/api.sock ]]
 
-if [[ -n ${RESULT_DIR:-} ]]; then
-  for result in "$d"/{flows.json,outage.json,idle.json,calibration.json,comparison.json,perf.jsonl,q?w?.json}; do
-    if [[ -f $result ]]; then cp -- "$result" "$RESULT_DIR/"; fi
-  done
-fi
+if [[ -n ${RESULT_DIR:-} ]]; then export_results; fi

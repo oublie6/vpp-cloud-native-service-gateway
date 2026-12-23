@@ -144,16 +144,27 @@ def topology(gw, config, destinations, tasks):
         if flow("UDP", dst) != ("A", 0):
             raise AssertionError(path)
         trace = ctl("show trace")
-        info[path] = dict(route=run("ip", "route", "get", dst[0]),
-                          nodes=re.findall(r"(?m)^\s*\d+:\d+:\d+[:.]\d+: ([\w-]+)$", trace),
-                          trace_headers=[line.strip() for line in trace.splitlines() if re.match(r"^\s*\d+:\d+:", line)][:40])
-        if path in "CD" and "tap102-tx" not in trace:
-            raise AssertionError(trace[:500])
-        if path == "D" and ("ip4-cnat-tx" not in trace or "cnat-input-ip4" not in trace):
-            raise AssertionError(trace[:500])
+        # 双 worker 输出按线程分组，先按报文分隔，再按实际出口判断方向。
+        packets = []
+        for packet in re.split(r"(?m)^Packet [0-9]+", trace):
+            names = re.findall(r"(?m)^\s*\d+:\d+:\d+[:.]\d+: ([\w-]+)\s*$", packet)
+            if names:
+                packets.append(names)
+        info[path] = dict(route=run("ip", "route", "get", dst[0]), packets=packets)
         ctl("clear trace")
-    if "ip4-cnat-tx" in info["C"]["nodes"] or "ip4-cnat-tx" not in info["D"]["nodes"]:
-        raise AssertionError("trace paths")
+        if path in "CD":
+            forward = [p for p in packets if "tap102-tx" in p and "ip4-lookup" in p]
+            reverse = [p for p in packets if "tap101-tx" in p and "ip4-lookup" in p]
+            if not forward or not reverse or not any("cnat-input-ip4" in p for p in reverse):
+                raise AssertionError((path, packets))
+            if path == "D" and not any("ip4-cnat-tx" in p for p in forward):
+                raise AssertionError((path, packets))
+            if path == "C" and not any("ip4-cnat-tx" not in p for p in forward):
+                raise AssertionError((path, packets))
+    info["pod_fib"] = ctl("show ip fib "+ips["A"]+"/32")
+    info["client_fib"] = ctl("show ip fib 192.0.3.2/32")
+    info["links"] = [run("ip", "-o", "link", "show", "g9cl").split("link/")[0].strip(),
+                     node("control-plane", "ip", "-o", "link", "show", "g9be").split("link/")[0].strip()]
     info["session"] = ctl("show cnat session")[:600]
     (root/(config+".json")).write_text(json.dumps(info, indent=2))
 
@@ -216,7 +227,7 @@ def main():
         gw.backend = backend()
         activate()
         update("A")
-        for queues, workers in [(1, 1), (2, 1), (2, 2)]:
+        for queues, workers in [(2, 2), (2, 1), (1, 1)]:
             config = f"q{queues}w{workers}"
             gw.start(dual=workers == 2, queues=queues)
             kub("apply", "-f", "config/samples/networking_v1alpha1_vppservice.yaml")
