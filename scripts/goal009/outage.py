@@ -79,12 +79,12 @@ def trial(name, gw, args):
     with ThreadPoolExecutor(max_workers=3) as pool:
         jobs = []
         try:
-            mark("inject")
+            def begin():
+                mark("inject")
+                jobs.extend(pool.submit(sampler, p) for p in protocols)
             if device:
-                gw.stop()
+                gw.stop(injected=begin)
                 mark("stopped")
-            jobs.extend(pool.submit(sampler, p) for p in protocols)
-            if device:
                 jobs.append(pool.submit(monitor))
                 if name == "offline":
                     until(lambda: "unready" in row and "detected" in row)
@@ -93,6 +93,7 @@ def trial(name, gw, args):
                 mark("restart")
                 gw.start(mark=mark)
             else:
+                begin()
                 (restart if name == "rollout" else crash)()
             mark("returned")
             until(lambda: matches("A"))

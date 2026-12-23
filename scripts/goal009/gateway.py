@@ -71,9 +71,10 @@ class Gateway:
         node("worker", "ip", "route", "replace", "192.0.3.0/24", "via", self.gw)
         run("ip", "route", "replace", "10.96.0.0/12", "via", self.gw)
 
-    def stop(self):
+    def stop(self, injected=lambda: None):
         if self.process:
             self.process.kill()
+            injected()
             self.process.wait(timeout=10)
             self.process = None
             for f in (socket, cli):

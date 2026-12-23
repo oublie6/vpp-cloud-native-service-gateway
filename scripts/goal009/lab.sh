@@ -55,7 +55,7 @@ done
 [[ ! -e $d/device/api.sock ]]
 
 if [[ -n ${RESULT_DIR:-} ]]; then
-  for result in "$d"/{flows.json,outage.json,idle.json,comparison.json,perf.jsonl,q?w?.json}; do
+  for result in "$d"/{flows.json,outage.json,idle.json,calibration.json,comparison.json,perf.jsonl,q?w?.json}; do
     if [[ -f $result ]]; then cp -- "$result" "$RESULT_DIR/"; fi
   done
 fi

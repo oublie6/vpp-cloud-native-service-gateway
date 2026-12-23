@@ -1,0 +1,429 @@
+[
+  {
+    "event": "rollout",
+    "utc": "2026-12-23T19:32:37.563+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "inject": 0.0001,
+    "returned": 2.3057,
+    "actual": 2.3218,
+    "ready": 2.628,
+    "TCP": {
+      "sent": 33,
+      "ok": 33,
+      "consecutive": 33,
+      "first_success": 0.0059,
+      "since": 0.0059,
+      "stable": 3.0917,
+      "request_failure_ratio": 0.0
+    },
+    "UDP": {
+      "sent": 33,
+      "ok": 33,
+      "consecutive": 33,
+      "first_success": 0.0074,
+      "since": 0.0074,
+      "stable": 3.1049,
+      "request_failure_ratio": 0.0
+    }
+  },
+  {
+    "event": "kill",
+    "utc": "2026-12-23T19:32:40.890+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "inject": 0.0001,
+    "returned": 2.0562,
+    "actual": 2.0736,
+    "ready": 2.3846,
+    "TCP": {
+      "sent": 31,
+      "ok": 31,
+      "consecutive": 31,
+      "first_success": 0.018,
+      "since": 0.018,
+      "stable": 3.0812,
+      "request_failure_ratio": 0.0
+    },
+    "UDP": {
+      "sent": 32,
+      "ok": 32,
+      "consecutive": 32,
+      "first_success": 0.0147,
+      "since": 0.0147,
+      "stable": 3.0678,
+      "request_failure_ratio": 0.0
+    }
+  },
+  {
+    "event": "offline",
+    "utc": "2026-12-23T19:32:44.196+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 0.2,
+      "process_resident_memory_bytes": 32788480.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 1.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 1.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.4767,
+    "unready": 17.4309,
+    "detected": 17.6227,
+    "restart": 17.6272,
+    "api": 18.1903,
+    "cnat": 18.4816,
+    "routes": 18.7942,
+    "returned": 20.8879,
+    "actual": 20.9037,
+    "ready_transition": 34.4219,
+    "ready": 34.6005,
+    "after": {
+      "process_cpu_seconds_total": 1.03,
+      "process_resident_memory_bytes": 37613568.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 1.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 3.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 2.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 2.0
+    },
+    "TCP": {
+      "sent": 335,
+      "ok": 154,
+      "consecutive": 154,
+      "first_failure": 0.4831,
+      "last_failure": 19.0176,
+      "first_success": 19.1204,
+      "first_recovery": 19.1204,
+      "since": 19.1204,
+      "stable": 22.1973,
+      "request_failure_ratio": 0.5402985074626866
+    },
+    "UDP": {
+      "sent": 335,
+      "ok": 153,
+      "consecutive": 153,
+      "first_failure": 0.4836,
+      "last_failure": 19.0761,
+      "first_success": 19.1805,
+      "first_recovery": 19.1805,
+      "since": 19.1805,
+      "stable": 22.2704,
+      "request_failure_ratio": 0.5432835820895523
+    }
+  },
+  {
+    "event": "fixed",
+    "utc": "2026-12-23T19:33:19.334+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 1.03,
+      "process_resident_memory_bytes": 37613568.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 1.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 3.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 2.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 2.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.4662,
+    "restart": 2.468,
+    "api": 3.0058,
+    "routes": 3.4712,
+    "returned": 5.5549,
+    "unready": 15.1685,
+    "actual": 15.2391,
+    "cnat": 15.2391,
+    "ready": 30.3681,
+    "ready_transition": 30.6297,
+    "after": {
+      "process_cpu_seconds_total": 1.72,
+      "process_resident_memory_bytes": 38125568.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 2.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 4.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 3.0
+    },
+    "TCP": {
+      "sent": 207,
+      "ok": 148,
+      "consecutive": 148,
+      "first_failure": 0.4676,
+      "last_failure": 15.3641,
+      "first_success": 15.4665,
+      "first_recovery": 15.4665,
+      "since": 15.4665,
+      "stable": 18.4737,
+      "request_failure_ratio": 0.285024154589372
+    },
+    "UDP": {
+      "sent": 207,
+      "ok": 148,
+      "consecutive": 148,
+      "first_failure": 0.4679,
+      "last_failure": 15.366,
+      "first_success": 15.4681,
+      "first_recovery": 15.4681,
+      "since": 15.4681,
+      "stable": 18.5639,
+      "request_failure_ratio": 0.285024154589372
+    }
+  },
+  {
+    "event": "offline",
+    "utc": "2026-12-23T19:33:50.190+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 1.72,
+      "process_resident_memory_bytes": 38125568.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 2.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 4.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 3.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.6672,
+    "unready": 14.4253,
+    "detected": 14.6124,
+    "restart": 14.6586,
+    "api": 15.1943,
+    "routes": 15.6747,
+    "cnat": 15.9982,
+    "returned": 17.7592,
+    "actual": 17.7764,
+    "ready_transition": 35.4768,
+    "ready": 35.5537,
+    "after": {
+      "process_cpu_seconds_total": 2.58,
+      "process_resident_memory_bytes": 37625856.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 3.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 7.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 6.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 4.0
+    },
+    "TCP": {
+      "sent": 342,
+      "ok": 193,
+      "consecutive": 193,
+      "first_failure": 0.6694,
+      "last_failure": 15.9051,
+      "first_success": 16.0086,
+      "first_recovery": 16.0086,
+      "since": 16.0086,
+      "stable": 19.0883,
+      "request_failure_ratio": 0.435672514619883
+    },
+    "UDP": {
+      "sent": 341,
+      "ok": 192,
+      "consecutive": 192,
+      "first_failure": 0.6696,
+      "last_failure": 15.9154,
+      "first_success": 16.0202,
+      "first_recovery": 16.0202,
+      "since": 16.0202,
+      "stable": 19.1051,
+      "request_failure_ratio": 0.4369501466275659
+    }
+  },
+  {
+    "event": "fixed",
+    "utc": "2026-12-23T19:34:26.330+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 2.58,
+      "process_resident_memory_bytes": 37625856.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 3.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 7.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 6.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 4.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.2653,
+    "restart": 2.2669,
+    "api": 2.8024,
+    "routes": 3.2648,
+    "returned": 5.3529,
+    "unready": 18.0615,
+    "actual": 18.1117,
+    "cnat": 18.1117,
+    "ready": 33.5885,
+    "after": {
+      "process_cpu_seconds_total": 3.41,
+      "process_resident_memory_bytes": 37441536.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 4.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 9.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 8.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 5.0
+    },
+    "ready_transition": 33.8513,
+    "TCP": {
+      "sent": 220,
+      "ok": 154,
+      "consecutive": 154,
+      "first_failure": 0.2707,
+      "last_failure": 17.9591,
+      "first_success": 18.0616,
+      "first_recovery": 18.0616,
+      "since": 18.0616,
+      "stable": 21.1347,
+      "request_failure_ratio": 0.30000000000000004
+    },
+    "UDP": {
+      "sent": 217,
+      "ok": 150,
+      "consecutive": 150,
+      "first_failure": 0.2703,
+      "last_failure": 18.3481,
+      "first_success": 18.451,
+      "first_recovery": 18.451,
+      "since": 18.451,
+      "stable": 21.5506,
+      "request_failure_ratio": 0.3087557603686636
+    }
+  },
+  {
+    "event": "offline",
+    "utc": "2026-12-23T19:35:00.389+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 3.42,
+      "process_resident_memory_bytes": 37441536.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 4.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 9.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 8.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 5.0
+    },
+    "inject": 0.0002,
+    "stopped": 0.2659,
+    "unready": 15.1745,
+    "detected": 15.3424,
+    "restart": 15.3732,
+    "api": 15.9156,
+    "routes": 16.296,
+    "cnat": 16.5321,
+    "returned": 18.3772,
+    "actual": 18.3927,
+    "ready_transition": 36.1772,
+    "ready": 36.2154,
+    "after": {
+      "process_cpu_seconds_total": 4.28,
+      "process_resident_memory_bytes": 37838848.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 11.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 10.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 6.0
+    },
+    "TCP": {
+      "sent": 353,
+      "ok": 194,
+      "consecutive": 194,
+      "first_failure": 0.2675,
+      "last_failure": 16.593,
+      "first_success": 16.695,
+      "first_recovery": 16.695,
+      "since": 16.695,
+      "stable": 19.7588,
+      "request_failure_ratio": 0.4504249291784702
+    },
+    "UDP": {
+      "sent": 352,
+      "ok": 193,
+      "consecutive": 193,
+      "first_failure": 0.2718,
+      "last_failure": 16.6216,
+      "first_success": 16.724,
+      "first_recovery": 16.724,
+      "since": 16.724,
+      "stable": 19.8004,
+      "request_failure_ratio": 0.4517045454545454
+    }
+  },
+  {
+    "event": "fixed",
+    "utc": "2026-12-23T19:35:37.223+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 4.29,
+      "process_resident_memory_bytes": 37838848.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 11.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 10.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 6.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.2653,
+    "restart": 2.2675,
+    "api": 2.7995,
+    "routes": 3.2164,
+    "returned": 5.3514,
+    "unready": 15.3641,
+    "actual": 15.489,
+    "cnat": 15.489,
+    "ready": 36.1182,
+    "ready_transition": 36.2455,
+    "after": {
+      "process_cpu_seconds_total": 5.11,
+      "process_resident_memory_bytes": 37380096.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"error\"}": 6.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 13.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 12.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 7.0
+    },
+    "TCP": {
+      "sent": 261,
+      "ok": 201,
+      "consecutive": 201,
+      "first_failure": 0.2661,
+      "last_failure": 15.5381,
+      "first_success": 15.6405,
+      "first_recovery": 15.6405,
+      "since": 15.6405,
+      "stable": 18.7111,
+      "request_failure_ratio": 0.22988505747126442
+    },
+    "UDP": {
+      "sent": 260,
+      "ok": 200,
+      "consecutive": 200,
+      "first_failure": 0.2669,
+      "last_failure": 15.5378,
+      "first_success": 15.6411,
+      "first_recovery": 15.6411,
+      "since": 15.6411,
+      "stable": 18.7128,
+      "request_failure_ratio": 0.23076923076923073
+    }
+  }
+]
