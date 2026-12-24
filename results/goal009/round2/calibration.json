@@ -1,0 +1,374 @@
+[
+  {
+    "size": 64,
+    "mode": "udp",
+    "pps": 10000,
+    "seconds": 3,
+    "client": {
+      "Received": 29997,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 29997,
+      "Late": 0,
+      "Timeout": 0,
+      "Lost": 0,
+      "P50us": 146.027,
+      "P95us": 342.554,
+      "P99us": 531.83,
+      "TxPPS": 9999,
+      "RxPPS": 9999,
+      "Mbps": 5.119488,
+      "CPU": 1.60766
+    },
+    "server": {
+      "Received": 29997,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 64,
+    "mode": "udp",
+    "pps": 50000,
+    "seconds": 3,
+    "client": {
+      "Received": 149468,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 149999,
+      "Late": 0,
+      "Timeout": 531,
+      "Lost": 531,
+      "P50us": 295.956,
+      "P95us": 2421.197,
+      "P99us": 5062.147,
+      "TxPPS": 49999.666666666664,
+      "RxPPS": 49822.666666666664,
+      "Mbps": 25.50920533333333,
+      "CPU": 3.790369
+    },
+    "server": {
+      "Received": 149468,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 64,
+    "mode": "udp",
+    "pps": 100000,
+    "seconds": 3,
+    "client": {
+      "Received": 200656,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 205536,
+      "Late": 0,
+      "Timeout": 4880,
+      "Lost": 4880,
+      "P50us": 2499.197,
+      "P95us": 5285.06,
+      "P99us": 10630.626,
+      "TxPPS": 68512,
+      "RxPPS": 66885.33333333333,
+      "Mbps": 34.24529066666666,
+      "CPU": 4.009426
+    },
+    "server": {
+      "Received": 201207,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 64,
+    "mode": "sink",
+    "pps": 10000,
+    "seconds": 3,
+    "client": {
+      "Received": 0,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 29993,
+      "Late": 0,
+      "Timeout": 0,
+      "Lost": 0,
+      "P50us": 0,
+      "P95us": 0,
+      "P99us": 0,
+      "TxPPS": 9997.666666666666,
+      "RxPPS": 0,
+      "Mbps": 0,
+      "CPU": 0.854355
+    },
+    "server": {
+      "Received": 29993,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 64,
+    "mode": "sink",
+    "pps": 50000,
+    "seconds": 3,
+    "client": {
+      "Received": 0,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 149997,
+      "Late": 0,
+      "Timeout": 0,
+      "Lost": 0,
+      "P50us": 0,
+      "P95us": 0,
+      "P99us": 0,
+      "TxPPS": 49999,
+      "RxPPS": 0,
+      "Mbps": 0,
+      "CPU": 2.314624
+    },
+    "server": {
+      "Received": 149748,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 64,
+    "mode": "sink",
+    "pps": 100000,
+    "seconds": 3,
+    "client": {
+      "Received": 0,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 299996,
+      "Late": 0,
+      "Timeout": 0,
+      "Lost": 0,
+      "P50us": 0,
+      "P95us": 0,
+      "P99us": 0,
+      "TxPPS": 99998.66666666667,
+      "RxPPS": 0,
+      "Mbps": 0,
+      "CPU": 4.175261
+    },
+    "server": {
+      "Received": 294788,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 1200,
+    "mode": "udp",
+    "pps": 10000,
+    "seconds": 3,
+    "client": {
+      "Received": 30000,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 30000,
+      "Late": 0,
+      "Timeout": 0,
+      "Lost": 0,
+      "P50us": 150.162,
+      "P95us": 366.973,
+      "P99us": 536.873,
+      "TxPPS": 10000,
+      "RxPPS": 10000,
+      "Mbps": 96,
+      "CPU": 1.677957
+    },
+    "server": {
+      "Received": 30000,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 1200,
+    "mode": "udp",
+    "pps": 50000,
+    "seconds": 3,
+    "client": {
+      "Received": 149347,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 149993,
+      "Late": 0,
+      "Timeout": 646,
+      "Lost": 646,
+      "P50us": 219.867,
+      "P95us": 2281.386,
+      "P99us": 4285.609,
+      "TxPPS": 49997.666666666664,
+      "RxPPS": 49782.333333333336,
+      "Mbps": 477.9104,
+      "CPU": 3.790328
+    },
+    "server": {
+      "Received": 149347,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 1200,
+    "mode": "udp",
+    "pps": 100000,
+    "seconds": 3,
+    "client": {
+      "Received": 204953,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 210668,
+      "Late": 0,
+      "Timeout": 5715,
+      "Lost": 5715,
+      "P50us": 689.879,
+      "P95us": 1827.876,
+      "P99us": 5603.543,
+      "TxPPS": 70222.66666666667,
+      "RxPPS": 68317.66666666667,
+      "Mbps": 655.8496,
+      "CPU": 3.898846
+    },
+    "server": {
+      "Received": 206866,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 1200,
+    "mode": "sink",
+    "pps": 10000,
+    "seconds": 3,
+    "client": {
+      "Received": 0,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 29996,
+      "Late": 0,
+      "Timeout": 0,
+      "Lost": 0,
+      "P50us": 0,
+      "P95us": 0,
+      "P99us": 0,
+      "TxPPS": 9998.666666666666,
+      "RxPPS": 0,
+      "Mbps": 0,
+      "CPU": 1.251919
+    },
+    "server": {
+      "Received": 28916,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 1200,
+    "mode": "sink",
+    "pps": 50000,
+    "seconds": 3,
+    "client": {
+      "Received": 0,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 149965,
+      "Late": 0,
+      "Timeout": 0,
+      "Lost": 0,
+      "P50us": 0,
+      "P95us": 0,
+      "P99us": 0,
+      "TxPPS": 49988.333333333336,
+      "RxPPS": 0,
+      "Mbps": 0,
+      "CPU": 2.870839
+    },
+    "server": {
+      "Received": 144023,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  },
+  {
+    "size": 1200,
+    "mode": "sink",
+    "pps": 100000,
+    "seconds": 3,
+    "client": {
+      "Received": 0,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0,
+      "Sent": 300000,
+      "Late": 0,
+      "Timeout": 0,
+      "Lost": 0,
+      "P50us": 0,
+      "P95us": 0,
+      "P99us": 0,
+      "TxPPS": 100000,
+      "RxPPS": 0,
+      "Mbps": 0,
+      "CPU": 4.070116
+    },
+    "server": {
+      "Received": 294839,
+      "Duplicate": 0,
+      "Reordered": 0,
+      "Invalid": 0,
+      "SendErrors": 0
+    }
+  }
+]

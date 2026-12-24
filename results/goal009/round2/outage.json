@@ -1,0 +1,444 @@
+[
+  {
+    "event": "rollout",
+    "utc": "2026-12-23T20:22:45.195+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "inject": 0.0001,
+    "returned": 3.4682,
+    "actual": 3.4829,
+    "ready": 3.7366,
+    "TCP": {
+      "sent": 39,
+      "ok": 39,
+      "consecutive": 39,
+      "first_success": 0.0046,
+      "since": 0.0046,
+      "stable": 3.0905,
+      "request_failure_ratio": 0.0
+    },
+    "UDP": {
+      "sent": 38,
+      "ok": 38,
+      "consecutive": 38,
+      "first_success": 0.0054,
+      "since": 0.0054,
+      "stable": 3.0922,
+      "request_failure_ratio": 0.0
+    }
+  },
+  {
+    "event": "kill",
+    "utc": "2026-12-23T20:22:49.113+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "inject": 0.0001,
+    "returned": 2.5475,
+    "actual": 2.5608,
+    "ready": 2.7959,
+    "TCP": {
+      "sent": 32,
+      "ok": 32,
+      "consecutive": 32,
+      "first_success": 0.0055,
+      "since": 0.0055,
+      "stable": 3.0749,
+      "request_failure_ratio": 0.0
+    },
+    "UDP": {
+      "sent": 32,
+      "ok": 32,
+      "consecutive": 32,
+      "first_success": 0.0064,
+      "since": 0.0064,
+      "stable": 3.0769,
+      "request_failure_ratio": 0.0
+    }
+  },
+  {
+    "event": "offline",
+    "utc": "2026-12-23T20:22:52.368+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 0.16,
+      "process_resident_memory_bytes": 31637504.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 1.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 1.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 1.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.2164,
+    "unready": 0.4226,
+    "detected": 0.5858,
+    "restart": 0.6197,
+    "api": 1.1514,
+    "cnat": 1.5643,
+    "routes": 1.5954,
+    "ready_transition": 2.7534,
+    "returned": 3.7306,
+    "actual": 3.7567,
+    "ready": 4.0296,
+    "after": {
+      "process_cpu_seconds_total": 0.33,
+      "process_resident_memory_bytes": 34439168.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 3.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 1.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 4.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 2.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 2.0
+    },
+    "TCP": {
+      "sent": 46,
+      "ok": 33,
+      "consecutive": 33,
+      "first_failure": 0.3023,
+      "last_failure": 1.8314,
+      "first_success": 1.9335,
+      "first_recovery": 1.9335,
+      "since": 1.9335,
+      "stable": 4.9971,
+      "request_failure_ratio": 0.28260869565217395
+    },
+    "UDP": {
+      "sent": 49,
+      "ok": 36,
+      "consecutive": 36,
+      "first_failure": 0.3026,
+      "last_failure": 1.5212,
+      "first_success": 1.624,
+      "first_recovery": 1.624,
+      "since": 1.624,
+      "stable": 4.6995,
+      "request_failure_ratio": 0.26530612244897955
+    }
+  },
+  {
+    "event": "fixed",
+    "utc": "2026-12-23T20:22:57.877+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 0.34,
+      "process_resident_memory_bytes": 34439168.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 3.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 1.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 2.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 2.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.2664,
+    "detected": 0.8734,
+    "unready": 0.9833,
+    "restart": 2.2684,
+    "api": 2.8071,
+    "cnat": 3.0533,
+    "routes": 3.2534,
+    "ready_transition": 4.1413,
+    "returned": 5.3781,
+    "actual": 5.3935,
+    "ready": 5.646,
+    "after": {
+      "process_cpu_seconds_total": 0.55,
+      "process_resident_memory_bytes": 35651584.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 2.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 9.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 4.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 3.0
+    },
+    "TCP": {
+      "sent": 65,
+      "ok": 36,
+      "consecutive": 36,
+      "first_failure": 0.3023,
+      "last_failure": 3.1577,
+      "first_success": 3.2601,
+      "first_recovery": 3.2601,
+      "since": 3.2601,
+      "stable": 6.2605,
+      "request_failure_ratio": 0.4461538461538461
+    },
+    "UDP": {
+      "sent": 62,
+      "ok": 32,
+      "consecutive": 32,
+      "first_failure": 0.3021,
+      "last_failure": 3.5241,
+      "first_success": 3.6294,
+      "first_recovery": 3.6294,
+      "since": 3.6294,
+      "stable": 6.631,
+      "request_failure_ratio": 0.4838709677419355
+    }
+  },
+  {
+    "event": "offline",
+    "utc": "2026-12-23T20:23:05.286+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 0.56,
+      "process_resident_memory_bytes": 35651584.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 2.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 9.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 4.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 3.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.2663,
+    "unready": 0.4602,
+    "detected": 0.6337,
+    "restart": 0.6696,
+    "api": 1.2056,
+    "routes": 1.612,
+    "cnat": 1.6778,
+    "ready_transition": 2.8184,
+    "returned": 3.7088,
+    "actual": 3.7245,
+    "ready": 3.9895,
+    "after": {
+      "process_cpu_seconds_total": 0.72,
+      "process_resident_memory_bytes": 35647488.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 7.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 3.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 12.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 6.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 4.0
+    },
+    "TCP": {
+      "sent": 46,
+      "ok": 33,
+      "consecutive": 33,
+      "first_failure": 0.3018,
+      "last_failure": 1.5152,
+      "first_success": 1.6177,
+      "first_recovery": 1.6177,
+      "since": 1.6177,
+      "stable": 4.6754,
+      "request_failure_ratio": 0.28260869565217395
+    },
+    "UDP": {
+      "sent": 46,
+      "ok": 33,
+      "consecutive": 33,
+      "first_failure": 0.302,
+      "last_failure": 1.5141,
+      "first_success": 1.6179,
+      "first_recovery": 1.6179,
+      "since": 1.6179,
+      "stable": 4.6961,
+      "request_failure_ratio": 0.28260869565217395
+    }
+  },
+  {
+    "event": "fixed",
+    "utc": "2026-12-23T20:23:10.484+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 0.74,
+      "process_resident_memory_bytes": 35647488.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 7.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 3.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 12.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 6.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 4.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.2668,
+    "detected": 0.332,
+    "unready": 0.4655,
+    "restart": 2.2687,
+    "api": 2.8046,
+    "cnat": 2.9606,
+    "routes": 3.1928,
+    "ready_transition": 3.5013,
+    "returned": 5.3229,
+    "actual": 5.3382,
+    "ready": 5.6127,
+    "after": {
+      "process_cpu_seconds_total": 0.94,
+      "process_resident_memory_bytes": 36139008.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 9.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 4.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 16.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 8.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 5.0
+    },
+    "TCP": {
+      "sent": 62,
+      "ok": 33,
+      "consecutive": 33,
+      "first_failure": 0.3023,
+      "last_failure": 3.428,
+      "first_success": 3.5301,
+      "first_recovery": 3.5301,
+      "since": 3.5301,
+      "stable": 6.617,
+      "request_failure_ratio": 0.467741935483871
+    },
+    "UDP": {
+      "sent": 62,
+      "ok": 33,
+      "consecutive": 33,
+      "first_failure": 0.3021,
+      "last_failure": 3.4282,
+      "first_success": 3.5306,
+      "first_recovery": 3.5306,
+      "since": 3.5306,
+      "stable": 6.6187,
+      "request_failure_ratio": 0.467741935483871
+    }
+  },
+  {
+    "event": "offline",
+    "utc": "2026-12-23T20:23:17.764+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 0.95,
+      "process_resident_memory_bytes": 36139008.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 9.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 4.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 17.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 8.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 5.0
+    },
+    "inject": 0.0002,
+    "stopped": 0.3173,
+    "detected": 0.9599,
+    "unready": 1.077,
+    "restart": 1.122,
+    "api": 1.6578,
+    "routes": 2.0473,
+    "cnat": 2.1581,
+    "ready_transition": 3.2665,
+    "returned": 4.1269,
+    "actual": 4.1401,
+    "ready": 4.4103,
+    "after": {
+      "process_cpu_seconds_total": 1.11,
+      "process_resident_memory_bytes": 36139008.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 11.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 20.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 10.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 6.0
+    },
+    "TCP": {
+      "sent": 51,
+      "ok": 33,
+      "consecutive": 33,
+      "first_failure": 0.3021,
+      "last_failure": 2.3153,
+      "first_success": 2.4169,
+      "first_recovery": 2.4169,
+      "since": 2.4169,
+      "stable": 5.4773,
+      "request_failure_ratio": 0.3529411764705882
+    },
+    "UDP": {
+      "sent": 51,
+      "ok": 33,
+      "consecutive": 33,
+      "first_failure": 0.3025,
+      "last_failure": 2.3151,
+      "first_success": 2.4178,
+      "first_recovery": 2.4178,
+      "since": 2.4178,
+      "stable": 5.4792,
+      "request_failure_ratio": 0.3529411764705882
+    }
+  },
+  {
+    "event": "fixed",
+    "utc": "2026-12-23T20:23:23.762+00:00",
+    "preflight": {
+      "TCP": true,
+      "UDP": true
+    },
+    "before": {
+      "process_cpu_seconds_total": 1.12,
+      "process_resident_memory_bytes": 36139008.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 11.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 5.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 21.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 10.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 6.0
+    },
+    "inject": 0.0001,
+    "stopped": 0.2663,
+    "unready": 1.008,
+    "detected": 1.1705,
+    "restart": 2.2684,
+    "api": 2.8047,
+    "routes": 3.2042,
+    "cnat": 3.2323,
+    "ready_transition": 4.1085,
+    "returned": 5.2932,
+    "actual": 5.3085,
+    "ready": 5.5616,
+    "after": {
+      "process_cpu_seconds_total": 1.31,
+      "process_resident_memory_bytes": 35848192.0,
+      "vpp_rpc_seconds_count{operation=\"dump\",result=\"success\"}": 13.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"error\"}": 6.0,
+      "vpp_rpc_seconds_count{operation=\"ping\",result=\"success\"}": 24.0,
+      "vpp_rpc_seconds_count{operation=\"upsert\",result=\"success\"}": 12.0,
+      "vpp_session_connected": 1.0,
+      "vpp_session_epoch": 7.0
+    },
+    "TCP": {
+      "sent": 65,
+      "ok": 36,
+      "consecutive": 36,
+      "first_failure": 0.3016,
+      "last_failure": 3.1235,
+      "first_success": 3.2255,
+      "first_recovery": 3.2255,
+      "since": 3.2255,
+      "stable": 6.2905,
+      "request_failure_ratio": 0.4461538461538461
+    },
+    "UDP": {
+      "sent": 62,
+      "ok": 33,
+      "consecutive": 33,
+      "first_failure": 0.3018,
+      "last_failure": 3.432,
+      "first_success": 3.5395,
+      "first_recovery": 3.5395,
+      "since": 3.5395,
+      "stable": 6.6066,
+      "request_failure_ratio": 0.467741935483871
+    }
+  }
+]

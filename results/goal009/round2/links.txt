@@ -1,0 +1,9 @@
+39: g9cl: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UNKNOWN mode DEFAULT group default qlen 1000
+40: g9be: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UNKNOWN mode DEFAULT group default qlen 1000
+6: eth0@if7: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default
+10.244.0.5 dev vethdb26137a src 10.244.0.1 uid 0
+    cache
+172.18.0.1 dev eth0 src 172.18.0.3 uid 0
+    cache
+       0        0 KUBE-SVC-BCTCTPECXSWGJENO  6    --  *      *       0.0.0.0/0            10.96.14.215         /* default/echo:tcp cluster IP */ tcp dpt:18080
+      36     3312 KUBE-SVC-UCRDNLWBZDD2OFJK  17   --  *      *       0.0.0.0/0            10.96.14.215         /* default/echo:udp cluster IP */ udp dpt:18080

@@ -1,0 +1,160 @@
+{
+  "threads": "ID     Name                Type        LWP     Sched Policy (Priority)  lcore  Core   Socket State     \n0      vpp_main                        4167275 other (0)                4      4      0      \n1      vpp_wk_0            workers     4167276 other (0)                5      5      0      \n2      vpp_wk_1            workers     4167277 other (0)                6      6      0",
+  "interface rx-placement": "Thread 1 (vpp_wk_0):\n node virtio-input:\n    tap101 queue 0 (polling)\n    tap102 queue 0 (polling)\nThread 2 (vpp_wk_1):\n    tap101 queue 1 (polling)\n    tap102 queue 1 (polling)",
+  "hardware-interfaces": "Name                Idx   Link  Hardware\nlocal0                             0    down  local0\n  Link speed: unknown\n  local\ntap101                             1     up   tap101\n  Link speed: unknown\n  RX Queues:\n    queue thread         mode      \n    0     vpp_wk_0 (1)   polling   \n    1     vpp_wk_1 (2)   polling   \n  TX Queues:\n    TX Hash: [name: hash-eth-l34 priority: 50 description: Hash ethernet L34 headers]\n    queue shared thread(s)      \n    0     no     0\n    1     no     1\n    2     no     2\n  Ethernet address 02:fe:5a:81:f9:ce\n  VIRTIO interface\n     instance 0\n       RX QUEUE : Total Packets\n              0 : 156\n              1 : 158\n       TX QUEUE : Total Packets\n              0 : 0\n              1 : 158\n              2 : 147\ntap102                             2     up   tap102\n  Link speed: unknown\n  RX Queues:\n    queue thread         mode      \n    0     vpp_wk_0 (1)   polling   \n    1     vpp_wk_1 (2)   polling   \n  TX Queues:\n    TX Hash: [name: hash-eth-l34 priority: 50 description: Hash ethernet L34 headers]\n    queue shared thread(s)      \n    0     no     0\n    1     no     1\n    2     no     2\n  Ethernet address 02:fe:99:51:62:40\n  VIRTIO interface\n     instance 1\n       RX QUEUE : Total Packets\n              0 : 158\n              1 : 151\n       TX QUEUE : Total Packets\n              0 : 1\n              1 : 146\n              2 : 156",
+  "interface": "Name               Idx    State  MTU (L3/IP4/IP6/MPLS)     Counter          Count     \nlocal0                            0     down          0/0/0/0       drops                          1\ntap101                            1      up          9000/0/0/0     rx packets                   314\n                                                                    rx bytes                   33112\n                                                                    tx packets                   305\n                                                                    tx bytes                   32478\n                                                                    drops                          9\n                                                                    ip4                          304\n                                                                    ip6                            8\ntap102                            2      up          9000/0/0/0     rx packets                   309\n                                                                    rx bytes                   32854\n                                                                    tx packets                   303\n                                                                    tx bytes                   32038\n                                                                    drops                          7\n                                                                    ip4                          302\n                                                                    ip6                            6",
+  "cnat translation": "[0] 198.19.0.20;18080 TCP lb:maglev fhc:0x9f(default)\n0.0.0.0;0->10.244.0.5;8080\n  fib-entry:19\n  [@0]: dpo-load-balance: [proto:ip4 index:20 buckets:1 uRPF:21 to:[0:0] via:[300:27600]]\n        [0] [@5]: ipv4 via 192.0.2.2 tap102: mtu:9000 next:3 flags:[] 02fedf8908e302fe995162400800\n via:\n  [@2]: dpo-load-balance: [proto:ip4 index:21 buckets:1 uRPF:-1 to:[0:0]]\n    [0] [@14]: dpo-load-balance: [proto:ip4 index:20 buckets:1 uRPF:21 to:[0:0] via:[300:27600]]\n          [0] [@5]: ipv4 via 192.0.2.2 tap102: mtu:9000 next:3 flags:[] 02fedf8908e302fe995162400800\nmaglev backends map\n  backend#0: 1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n[1] 198.19.0.20;18080 UDP lb:maglev fhc:0x9f(default)\n0.0.0.0;0->10.244.0.5;8080\n  fib-entry:19\n  [@0]: dpo-load-balance: [proto:ip4 index:20 buckets:1 uRPF:21 to:[0:0] via:[300:27600]]\n        [0] [@5]: ipv4 via 192.0.2.2 tap102: mtu:9000 next:3 flags:[] 02fedf8908e302fe995162400800\n via:\n  [@2]: dpo-load-balance: [proto:ip4 index:22 buckets:1 uRPF:-1 to:[0:0]]\n    [0] [@14]: dpo-load-balance: [proto:ip4 index:20 buckets:1 uRPF:21 to:[0:0] via:[300:27600]]\n          [0] [@5]: ipv4 via 192.0.2.2 tap102: mtu:9000 next:3 flags:[] 02fedf8908e302fe995162400800\nmaglev backends map\n  backend#0: 1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "interface features tap102": "Feature paths configured on tap102...\n\narp:\n  arp-reply\n\nnsh-output:\n  none configured\n\nmpls-output:\n  none configured\n\nmpls-input:\n  mpls-not-enabled\n\nip6-drop:\n  none configured\n\nip6-punt:\n  none configured\n\nip6-local:\n  none configured\n\nip6-output:\n  none configured\n\nip6-multicast:\n  ip6-not-enabled\n\nip6-unicast:\n  ip6-not-enabled\n\nip4-drop:\n  none configured\n\nip4-punt:\n  none configured\n\nip4-local:\n  none configured\n\nip4-output:\n  none configured\n\nip4-multicast:\n  none configured\n\nip4-unicast:\n  cnat-input-ip4\n\nl2-output-nonip:\n  none configured\n\nl2-input-nonip:\n  none configured\n\nl2-output-ip6:\n  none configured\n\nl2-input-ip6:\n  none configured\n\nl2-output-ip4:\n  none configured\n\nl2-input-ip4:\n  none configured\n\nethernet-output:\n  none configured\n\ninterface-output:\n  none configured\n\nport-rx-eth:\n  none configured\n\ndevice-input:\n  none configured\n\nl2-input:\n  none configured\n\nl2-output:\n  none configured",
+  "affinity": {
+    "vpp_main": [
+      4
+    ],
+    "vpp_wk_0": [
+      5
+    ],
+    "vpp_wk_1": [
+      6
+    ],
+    "host0": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "host1": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "host2": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "host3": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "host4": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "host5": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "offload": "Features for g9cl:\nrx-checksumming: off [fixed]\ntx-checksumming: off\n\ttx-checksum-ipv4: off [fixed]\n\ttx-checksum-ip-generic: off\n\ttx-checksum-ipv6: off [fixed]\n\ttx-checksum-fcoe-crc: off [fixed]\n\ttx-checksum-sctp: off [fixed]\nscatter-gather: on\n\ttx-scatter-gather: on\n\ttx-scatter-gather-fraglist: on\ntcp-segmentation-offload: off\n\ttx-tcp-segmentation: off\n\ttx-tcp-ecn-segmentation: off\n\ttx-tcp-mangleid-segmentation: off\n\ttx-tcp6-segmentation: off\ngeneric-segmentation-offload: on\ngeneric-receive-offload: on\nlarge-receive-offload: off [fixed]\nrx-vlan-offload: off [fixed]\ntx-vlan-offload: on\nntuple-filters: off [fixed]\nreceive-hashing: off [fixed]\nhighdma: off [fixed]\nrx-vlan-filter: off [fixed]\nvlan-challenged: off [fixed]\ntx-lockless: on [fixed]\nnetns-local: off [fixed]\ntx-gso-robust: off [fixed]\ntx-fcoe-segmentation: off [fixed]\ntx-gre-segmentation: off [fixed]\ntx-gre-csum-segmentation: off [fixed]\ntx-ipxip4-segmentation: off [fixed]\ntx-ipxip6-segmentation: off [fixed]\ntx-udp_tnl-segmentation: off [fixed]\ntx-udp_tnl-csum-segmentation: off [fixed]\ntx-gso-partial: off [fixed]\ntx-tunnel-remcsum-segmentation: off [fixed]\ntx-sctp-segmentation: off [fixed]\ntx-esp-segmentation: off [fixed]\ntx-udp-segmentation: off [fixed]\ntx-gso-list: off [fixed]\nfcoe-mtu: off [fixed]\ntx-nocache-copy: off\nloopback: off [fixed]\nrx-fcs: off [fixed]\nrx-all: off [fixed]\ntx-vlan-stag-hw-insert: on\nrx-vlan-stag-hw-parse: off [fixed]\nrx-vlan-stag-filter: off [fixed]\nl2-fwd-offload: off [fixed]\nhw-tc-offload: off [fixed]\nesp-hw-offload: off [fixed]\nesp-tx-csum-hw-offload: off [fixed]\nrx-udp_tunnel-port-offload: off [fixed]\ntls-hw-tx-offload: off [fixed]\ntls-hw-rx-offload: off [fixed]\nrx-gro-hw: off [fixed]\ntls-hw-record: off [fixed]\nrx-gro-list: off\nmacsec-hw-offload: off [fixed]\nrx-udp-gro-forwarding: off\nhsr-tag-ins-offload: off [fixed]\nhsr-tag-rm-offload: off [fixed]\nhsr-fwd-offload: off [fixed]\nhsr-dup-offload: off [fixed]",
+  "backend": "Features for g9be:\nrx-checksumming: off [fixed]\ntx-checksumming: off\n\ttx-checksum-ipv4: off [fixed]\n\ttx-checksum-ip-generic: off\n\ttx-checksum-ipv6: off [fixed]\n\ttx-checksum-fcoe-crc: off [fixed]\n\ttx-checksum-sctp: off [fixed]\nscatter-gather: on\n\ttx-scatter-gather: on\n\ttx-scatter-gather-fraglist: on\ntcp-segmentation-offload: off\n\ttx-tcp-segmentation: off\n\ttx-tcp-ecn-segmentation: off\n\ttx-tcp-mangleid-segmentation: off\n\ttx-tcp6-segmentation: off\ngeneric-segmentation-offload: on\ngeneric-receive-offload: on\nlarge-receive-offload: off [fixed]\nrx-vlan-offload: off [fixed]\ntx-vlan-offload: on\nntuple-filters: off [fixed]\nreceive-hashing: off [fixed]\nhighdma: off [fixed]\nrx-vlan-filter: off [fixed]\nvlan-challenged: off [fixed]\ntx-lockless: on [fixed]\nnetns-local: off [fixed]\ntx-gso-robust: off [fixed]\ntx-fcoe-segmentation: off [fixed]\ntx-gre-segmentation: off [fixed]\ntx-gre-csum-segmentation: off [fixed]\ntx-ipxip4-segmentation: off [fixed]\ntx-ipxip6-segmentation: off [fixed]\ntx-udp_tnl-segmentation: off [fixed]\ntx-udp_tnl-csum-segmentation: off [fixed]\ntx-gso-partial: off [fixed]\ntx-tunnel-remcsum-segmentation: off [fixed]\ntx-sctp-segmentation: off [fixed]\ntx-esp-segmentation: off [fixed]\ntx-udp-segmentation: off [fixed]\ntx-gso-list: off [fixed]\nfcoe-mtu: off [fixed]\ntx-nocache-copy: off\nloopback: off [fixed]\nrx-fcs: off [fixed]\nrx-all: off [fixed]\ntx-vlan-stag-hw-insert: on\nrx-vlan-stag-hw-parse: off [fixed]\nrx-vlan-stag-filter: off [fixed]\nl2-fwd-offload: off [fixed]\nhw-tc-offload: off [fixed]\nesp-hw-offload: off [fixed]\nesp-tx-csum-hw-offload: off [fixed]\nrx-udp_tunnel-port-offload: off [fixed]\ntls-hw-tx-offload: off [fixed]\ntls-hw-rx-offload: off [fixed]\nrx-gro-hw: off [fixed]\ntls-hw-record: off [fixed]\nrx-gro-list: off\nmacsec-hw-offload: off [fixed]\nrx-udp-gro-forwarding: off\nhsr-tag-ins-offload: off [fixed]\nhsr-tag-rm-offload: off [fixed]\nhsr-fwd-offload: off [fixed]\nhsr-dup-offload: off [fixed]",
+  "return": "192.0.3.2 via 192.0.2.1 dev g9be src 192.0.2.2 uid 0 \n    cache",
+  "service": [
+    "-A KUBE-SEP-2MH4FE24VRBOPNKJ -s 10.244.0.5/32 -m comment --comment \"default/echo:udp\" -j KUBE-MARK-MASQ",
+    "-A KUBE-SEP-2MH4FE24VRBOPNKJ -p udp -m comment --comment \"default/echo:udp\" -m udp -j DNAT --to-destination 10.244.0.5:8080",
+    "-A KUBE-SEP-W4LJA643F7E2CDBR -s 10.244.0.5/32 -m comment --comment \"default/echo:tcp\" -j KUBE-MARK-MASQ",
+    "-A KUBE-SEP-W4LJA643F7E2CDBR -p tcp -m comment --comment \"default/echo:tcp\" -m tcp -j DNAT --to-destination 10.244.0.5:8080",
+    "-A KUBE-SERVICES -d 10.96.14.215/32 -p tcp -m comment --comment \"default/echo:tcp cluster IP\" -m tcp --dport 18080 -j KUBE-SVC-BCTCTPECXSWGJENO",
+    "-A KUBE-SERVICES -d 10.96.14.215/32 -p udp -m comment --comment \"default/echo:udp cluster IP\" -m udp --dport 18080 -j KUBE-SVC-UCRDNLWBZDD2OFJK",
+    "-A KUBE-SVC-BCTCTPECXSWGJENO ! -s 10.244.0.0/16 -d 10.96.14.215/32 -p tcp -m comment --comment \"default/echo:tcp cluster IP\" -m tcp --dport 18080 -j KUBE-MARK-MASQ",
+    "-A KUBE-SVC-BCTCTPECXSWGJENO -m comment --comment \"default/echo:tcp -> 10.244.0.5:8080\" -j KUBE-SEP-W4LJA643F7E2CDBR",
+    "-A KUBE-SVC-UCRDNLWBZDD2OFJK ! -s 10.244.0.0/16 -d 10.96.14.215/32 -p udp -m comment --comment \"default/echo:udp cluster IP\" -m udp --dport 18080 -j KUBE-MARK-MASQ",
+    "-A KUBE-SVC-UCRDNLWBZDD2OFJK -m comment --comment \"default/echo:udp -> 10.244.0.5:8080\" -j KUBE-SEP-2MH4FE24VRBOPNKJ"
+  ],
+  "A": {
+    "route": "10.244.0.5 via 172.18.0.3 dev br-02818b69bf8e src 172.18.0.1 uid 0 \n    cache",
+    "packets": []
+  },
+  "B": {
+    "route": "10.96.14.215 via 172.18.0.3 dev br-02818b69bf8e src 172.18.0.1 uid 0 \n    cache",
+    "packets": []
+  },
+  "C": {
+    "route": "10.244.0.5 via 192.0.3.1 dev g9cl src 192.0.3.3 uid 0 \n    cache",
+    "packets": [
+      [
+        "virtio-input",
+        "ethernet-input",
+        "ip4-input",
+        "ip4-lookup",
+        "ip4-rewrite",
+        "tap102-output",
+        "tap102-tx"
+      ],
+      [
+        "virtio-input",
+        "ethernet-input",
+        "ip4-input",
+        "cnat-input-ip4",
+        "ip4-lookup",
+        "ip4-rewrite",
+        "tap101-output",
+        "tap101-tx"
+      ]
+    ]
+  },
+  "D": {
+    "route": "198.19.0.20 via 192.0.3.1 dev g9cl src 192.0.3.2 uid 0 \n    cache",
+    "packets": [
+      [
+        "virtio-input",
+        "ethernet-input",
+        "ip4-input",
+        "cnat-input-ip4",
+        "ip4-lookup",
+        "ip4-cnat-tx",
+        "ip4-rewrite",
+        "tap101-output",
+        "tap101-tx"
+      ],
+      [
+        "virtio-input",
+        "ethernet-input",
+        "ip4-input",
+        "ip4-lookup",
+        "ip4-cnat-tx",
+        "ip4-load-balance",
+        "ip4-rewrite",
+        "tap102-output",
+        "tap102-tx"
+      ]
+    ]
+  },
+  "pod_fib": "ipv4-VRF:0, fib_index:0, flow hash:[src dst sport dport proto flowlabel ] epoch:0 flags:none locks:[adjacency:1, default-route:1, ]\n10.244.0.5/32 fib:0 index:19 locks:3\n  recursive-resolution refs:1 src-flags:added,contributing,active, cover:15\n    path-list:[20] locks:4 flags:shared, uPRF-list:21 len:1 itfs:[2, ]\n      path:[24] pl-index:20 ip4 weight=1 pref=0 attached-nexthop:  oper-flags:resolved,\n        192.0.2.2 tap102\n      [@0]: ipv4 via 192.0.2.2 tap102: mtu:9000 next:3 flags:[] 02fedf8908e302fe995162400800\n\n forwarding:   unicast-ip4-chain\n  [@0]: dpo-load-balance: [proto:ip4 index:20 buckets:1 uRPF:21 to:[1:92] via:[301:27692]]\n    [0] [@5]: ipv4 via 192.0.2.2 tap102: mtu:9000 next:3 flags:[] 02fedf8908e302fe995162400800",
+  "client_fib": "ipv4-VRF:0, fib_index:0, flow hash:[src dst sport dport proto flowlabel ] epoch:0 flags:none locks:[adjacency:1, default-route:1, ]\n192.0.3.2/32 fib:0 index:17 locks:3\n  cnat refs:1 entry-flags:uRPF-exempt,interpose, src-flags:added,contributing,active, cover:-1 interpose:\n      [@0]: [1] cnat-client:[192.0.3.2] tr:0 sess:300 locks:3\n    path-list:[23] locks:3 uPRF-list:20 len:1 itfs:[1, ]\n      path:[27] pl-index:23 ip4 weight=1 pref=0 attached-nexthop:  oper-flags:resolved,\n        192.0.3.2 tap101\n      [@0]: ipv4 via 192.0.3.2 tap101: mtu:9000 next:4 flags:[] 02feede38a0e02fe5a81f9ce0800\n\n  adjacency refs:1 entry-flags:attached, src-flags:added,contributing, cover:7\n    path-list:[23] locks:3 uPRF-list:20 len:1 itfs:[1, ]\n      path:[27] pl-index:23 ip4 weight=1 pref=0 attached-nexthop:  oper-flags:resolved,\n        192.0.3.2 tap101\n      [@0]: ipv4 via 192.0.3.2 tap101: mtu:9000 next:4 flags:[] 02feede38a0e02fe5a81f9ce0800\n    Extensions:\n     path:27 adj-flags:[refines-cover]\n forwarding:   unicast-ip4-chain\n  [@0]: dpo-load-balance: [proto:ip4 index:18 buckets:1 uRPF:20 to:[301:27993] via:[2:168]]\n    [0] [@13]: [2] cnat-client:[192.0.3.2] tr:0 sess:0 locks:1\n          clone of [1]\n          [@3]: ipv4 via 192.0.3.2 tap101: mtu:9000 next:4 flags:[] 02feede38a0e02fe5a81f9ce0800",
+  "links": [
+    "35: g9cl: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UNKNOWN mode DEFAULT group default qlen 1000\\",
+    "36: g9be: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UNKNOWN mode DEFAULT group default qlen 1000\\"
+  ],
+  "session": "CNat Sessions: now:6\nHash table 'CNat Session DB'\n    600 active elements 451 active buckets\n    3 free lists\n    1 linear search buckets\n    heap: 2 chunk(s) allocated\n          bytes: used 392k, scrap 180.75k"
+}
