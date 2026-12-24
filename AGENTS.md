@@ -560,3 +560,7 @@ Goal007 由 ChatGPT 最终技术验收 PASS（planning-only）：候选 04f5bf40
 Goal008 已通过开发自验。用户授权 Codex 在 [Goal009](docs/goals/009-deployment-reliability-benchmark-and-release.md) 范围内连续设计、开发、优化、隔离实验、自验、提交及推送 main。本节覆盖第 22、23 节旧分工与未授权状态。仅使用本轮独立设备和临时集群，保留宿主网络、在线 VPP、真实集群及 v0.1 归档。不发布镜像、tag 或 release，不创建 Goal010。
 
 2026-12-23 Goal009 已完成开发、隔离实验与证据整理，详见 [自验](results/goal009/acceptance.md) 及 [v0.2.0 边界](docs/RELEASE-v0.2.0.md)。以最终 main 对应 verify 成功为封版条件。保留默认 planning-only、候选插件及显式回程 feature 限制。专项授权在本轮收尾后结束。
+
+## 25. 2026-12-24 Goal009 Round 2 封版评审
+
+用户专项授权 Codex 在 Goal009 内开发、优化、隔离验证及推送 main，覆盖上一轮结束状态。现已停在封版评审。[自验](results/goal009/round2/acceptance.md) 为 FAIL。完整复跑通过流程检查，但同一 UDP socket 先后访问 VIP 和同一 PodIP 的返回源错误可复现，双队列双 worker 的长测也有异常。不得将 CI 成功、分离客户端源地址或首包测试通过写成这些问题已解决。保留 planning-only、独占 writer、Goal006 候选与显式回程 feature。该专项授权于评审交付后结束，不新建 Goal010，不发布镜像、分支、tag 或 Release，保护 v0.1 归档。

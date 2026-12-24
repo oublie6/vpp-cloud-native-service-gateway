@@ -26,3 +26,14 @@ B 优化保留副作用前复核，最终复核移出锁，审计间隔加入 ±
 - G 完成固定位数的操作/结果指标和非特权 CI。H 完成[风险与验收矩阵](../../results/goal009/acceptance.md)、[封版材料](../RELEASE-v0.2.0.md)及实验回收。复现命令、版本及细分测试见上述链接。
 
 本轮由 Codex 开发自验，没有独立 ChatGPT 验收结论。以最终推送对应 verify 为最后一道检查。不发布或开新 Goal。
+
+## Round 2 进度
+
+用户授权同一 Goal 的专项修复、隔离测量和封版评审。实际起点 18b40a39effb6766e54d067c81188221af2ccfe9。Round 1 的上文与原始证据保留。
+
+- A 将应用成功窗口分协议重置，拆分离线感知与固定时间重启。checkout 使用 Node 24 的 v6。
+- B 先运行四档真实 Manager + 单 fake device，再引入按排队时间共享观察、复用匹配桶及健康任务。保留强制删除回读。Goal008 专用 VPP 回归最终空表。
+- C 增加有界并发负载和服务端独立计数。D～G 的最终结论、失败记录、运行条件与复现见 [Round 2](../../results/goal009/round2/README.md)。
+- D 完成 Linux、iptables、TAP 纯路由和 CNAT 四路径，保留双向 trace、队列及实际回程证据。原始问题和调试失败逐项记录。
+- E/F 实测 vhost 亲和性、双队列和第二 worker，累计 75 个样本。没有满足稳定收益和正确性的默认优化。保留混合 UDP 反例与 9375 次超时。
+- G 于 2026-12-24 复核 18fb212 的全程实验与代码 CI。[开发自验](../../results/goal009/round2/acceptance.md) FAIL。停在封版评审，未发布，未开启下一 Goal。尚无独立 ChatGPT 验收结论。

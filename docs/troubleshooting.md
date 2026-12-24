@@ -19,3 +19,10 @@ VPP 24.10 的 `show interface rx-placement` 输出在本机含 `\r`；解析线�
 - 只有回包异常时同时比对后端日志、tap102 回程 trace、cnat-input-ip4、session 和源 VIP。看不到首包时先核对邻居与 FIB。发行版 worker 路径有已知反例。不要用 sleep 或跳首包掩盖。
 - CleanupFailed 时先恢复原设备及账本。未知 key 先做只读核对，禁止强删 Finalizer 或批量清空 CNAT。指标可通过实验 Pod 的 8080 /metrics 查看，--metrics-bind-address=0 可关闭，勿对外暴露。
 - 演示异常时先等退出处理。若包装进程被强制终止，核对本轮 /tmp/g9.* 目录中 pid、独立 net/mnt namespace、DockerRootDir 和 kubeconfig 后，仅向该目录写 stop 文件。核查 cluster.log 的 Deleted nodes、daemon.log 的 Daemon shutdown complete、实验 PID、挂载和 socket 消失后才清理该目录。不要对当前默认 context 执行删除或在宿主批量清路由。若只有历史日志，见 [本轮证据](../results/goal009/README.md)。
+
+### Round 2
+
+- 空闲设备排查先看 vpp_session_connected、vpp_session_epoch、vpp_rpc_seconds_count 的 ping 和 dump。区分 socket 路径变化、连接异常、规则回读和 Ready 更新时间。等待 gate 的健康任务会延后，限速事件也不会让所有 VIP 同时转为 False。
+- outage.json 以 inject 为相对时间起点。先看两协议各自 last_failure、since 和 stable，再看最终 actual、ready。首次成功后再失败会重置窗口。控制面轮询有采样误差，未捕获的变化不能填零。错误源、内容或重复回显会直接终止。
+- 实验只接受新建的输出目录。失败的中间数据不得与下一轮拼接。先核对本轮 VPP 退出日志、独立 socket、候选校验和和短 trace，再从新 sandbox 重跑。保留脚本失败退出码。
+- 出现 UDP peer 错误时，同时记录客户端源端口、请求目标、实际后端和回包源。先查 [同端口反例](../results/goal009/round2/collision.jsonl)。同源先访问 VIP 再访问该 PodIP 可能命中 VIP 的回程 session。C、D 分离源地址只能隔离测量。双 worker 少收时核对后端 Received、两个 TAP 的 RX/TX 和 UDP socket 超时，不能只看 show errors 或根据缺失总数断定某个流失败。

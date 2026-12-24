@@ -107,3 +107,15 @@ Controller 按 Service 引用索引找到 CR，Slice 标签变化需处理旧、
 只读规划在设备锁外；需要改变设备时仍在串行区内直接复核身份及来源。最终 API 复核移到锁外，依赖同 key 串行以及 resourceVersion 条件更新。冲突交给队列重试。API 与设备之间仍有时间窗口。回读验证反映某次观察，不能排除随后的漂移。指标对修复和正常变更合并计数。
 
 [hostPath](https://kubernetes.io/docs/concepts/storage/volumes/#hostpath) 只在 device overlay 挂载 g9-control-plane 的 /var/local/goal009 到 /device。设备 ID goal009-kind，显式 --confirm-exclusive-experiment。目录 root:65532 模式 1770，api.sock 和 api.sock.operator.lock 为 root:65532 模式 0660。进程 UID/GID 65532 持有文件锁直到 Manager 关闭。目录稳定、socket 可替换，设备离线时也可先加锁。若更换目录、绕过协议、复用其他设备或引入不可信 writer，锁不再保证安全。默认部署不挂载设备。Lease 仅适用于规划模式。
+
+## 12. Goal009 Round 2 设备观察
+
+设备模式使用 [GoVPP v0.13.0 同步连接](https://github.com/FDio/govpp/blob/v0.13.0/core/connection.go)，避免 AsyncConnect 在 Manager 外自行恢复。每台设备一个受 controller-runtime 生命周期管理的 Runnable。已有连接每秒在设备串行域内检查 socket inode，用 [ControlPing](https://github.com/FDio/govpp/blob/v0.13.0/binapi/memclnt/memclnt_rpc.ba.go) 检查请求与回复，RPC context 750 ms。健康任务的回读 context 5 秒，底层连接另受 socketclient 超时约束。队列等待、进程调度和关闭连接耗时不在 750 ms 内。首次连接由 Sync 建立。失联先清除有效 epoch，丢弃整份设备索引。连接失败共享 250 ms 至 2 s 退避，重新建立会话必须成功 dump 才公布新 epoch。重连后首次有未确认写入时补一次共享回读。常规 15 秒按需审计和约 5 秒 CR 复核保留。
+
+单槽通知合并设备变化。通过 [controller-runtime v0.24.1 source.Channel](https://github.com/kubernetes-sigs/controller-runtime/blob/v0.24.1/pkg/source/source.go) 发送带账本或 Finalizer 的资源事件，每个间隔 10 ms，事件只提示重读。大规模状态传播仍受缓存遍历和队列限制。Sync 在锁外完成来源复核后复查 epoch，Controller 写状态前再次检查。WorkQueue 同键串行与 Kubernetes resourceVersion CAS 保护较新状态。设备变化与 API 写入之间仍可能短暂陈旧，无跨系统事务。
+
+[VPP v24.10 cnat_api.c](https://github.com/FDio/vpp/blob/v24.10/src/plugins/cnat/cnat_api.c) 的 dump handler 遍历全部 translation。新预留只共享排队后才启动、同 VIP 无未验证写入的观察。更晚请求仍需新 dump。每次重新检查键、ID、阻塞项和缺失项；只有单规则桶的键、ID、重建标志、后端逐项一致才复用。删除和非 Maglev 重建仍强制新读，删除后再读。保持独占 writer、UID/RV、来源检查、首次副作用前持久化、ACK 与 Verified 分离。固定并发度下批量新增和删除的扫描量最坏仍为平方级。
+
+### 返回键冲突
+
+[限定拓扑的实测](../results/goal009/round2/collision.jsonl) 显示，保留客户端源的 VIP 转发与直连 PodIP 可能在回程形成相同的 UDP 地址端口组合。VPP 24.10 [cnat_rsession_create](https://github.com/FDio/vpp/blob/v24.10/src/plugins/cnat/cnat_node.h) 使用转发后的端点构造返回键。控制面账本、epoch 和多 VIP 键隔离无法使两个相同返回键携带不同来源信息。对照实验的 C/D 使用同一 namespace 内不同客户端地址，仍保留同源负例。没有引入新的源 NAT 或设备插件。

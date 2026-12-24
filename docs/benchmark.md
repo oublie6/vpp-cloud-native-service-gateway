@@ -76,3 +76,16 @@ Goal 005 只发少量 ICMP/UDP 用于 feature、trace 和 counter 机制验证�
 UDP 回显/s 对应成功请求的应用 PPS，TCP new 对应成功连接/s。吞吐只算成功请求 payload。核数用 CPU 秒除以时长，分别取 /proc/stat、VPP 进程和 Python 进程。全机含其他任务，轮询开销也存在于 iptables 样本。EndpointSlice A→B 从提交前到首次新 UDP 命中 B 分别为 iptables 228 ms、CNAT 270 ms，顺序探测有采样偏差。
 
 kube-proxy 使用 iptables，客户端经 kind bridge 到 gateway 的 ClusterIP 规则。隔离 VIP 经两次 TAP 及 VPP 转换后再进入 Linux Pod 网络。所有组 CNAT 均较慢。额外 TAP 交接、虚拟 CPU 调度及串行生成器等待是候选瓶颈，未逐项归因。无 NIC 线包计数、等价绑核内核路径或饱和发生器，不能推导单核上限。常规 ClusterIP 优先采用原生路径；单独引流、显式控制与观察外部网关规则才是本实验选用 CNAT 的理由。
+
+## Goal009 Round 2
+
+[控制面原始数据和命令](../results/goal009/round2/README.md) · [转发性能报告](../results/goal009/round2/performance.md)。上面的 64 键分组与 Python 串行回显保留为历史基线。单设备用 `bash scripts/goal009/single.sh`，通过环境变量 PERF=1 在 lab.sh 内启用额外压测。
+
+### 新负载定义
+
+- Go load 每流独立 socket，按单调时间和全局目标为每流分配发送时隙。调度落后会追赶，发送窗口满时有背压。UDP echo 的 reader 与 sender 分开，在途上限全局共享，500 ms 等待后释放超时槽，结束额外排空 500 ms。sink 无逐包应答，接收以同一个 echo Pod 独立 HTTP 统计为准。接收端用 run、flow、seq 和 CRC32 检查数据，按流判断重复和逆序。TCP 以固定 64 B 帧收发，long 保持每流一条连接，new 每次建立连接、完成一次请求并关闭。新连接率只算完成回显的连接。
+- 每组先做一个未计入的功能请求。正式计数期间无 trace。多 worker 首包在任何批量测试之前逐个检查。程序以两个 CPU 的客户端做 loopback 收发能力筛选，随后用同一客户端和 Pod 做 A/B/C/D。批量系统调用未启用，每次一个消息。发送间隔非硬实时，不能用目标值替代实发。
+- client.Sent 为发送成功数，SendErrors 另列。RxPPS 按排空后收到的唯一有效消息数除以发送期秒数，包含排空期收到的尾包。Lost 为已发送减有效接收，应用失败与物理丢包不同。单向的 client 接收字段在 perf.py 汇总时取服务端值，calibration.json 的 sink 直接读 server.Received。重排、重复、超时独立统计。RTT 从写入前至读取回显，TCP new 含握手。sink 无 RTT。Mbps 仅计算成功请求 payload。
+- 每组清除实验 VPP 的 runtime、interface 和 errors，把 [VPP v24.10 node_cli.c](https://github.com/FDio/vpp/blob/v24.10/src/vlib/node_cli.c) 输出按 Calls、Vectors、Suspends、Clocks、Vectors/Call 记录到 graph。Vectors 非零时 Clocks 已经按 vector 归一化，零 vector 时可能按 call 或 suspend，不能再除一次。硬件接口的 RX QUEUE 用前后差，含少量背景控制包。CPU 用 /proc/stat 和各实验线程 schedstat、status，含准备与排空窗口。全机 busy 排除 idle、iowait、steal，仍含其他进程；VPP CPU 不含 vhost、客户端或后端。
+
+本轮实际执行 75 组并发样本，含 21 组 30 秒关键样本。64 B、32 流、目标 10k 的单队列单 worker CNAT P99 中位 8.15 ms，iptables 1.19 ms。双队列双 worker 的第二轮客户端缺失 9375/300000。报告保留该样本和同源 UDP 混用的独立反例。未确定稳定的饱和点或转发优化收益，未改变默认队列与 CPU 配置。

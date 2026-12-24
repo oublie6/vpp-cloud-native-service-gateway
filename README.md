@@ -2,7 +2,9 @@
 
 **项目状态：v0.1.0 实验/学习版已封版（2026-10-16）。** Goal001～006 的主要功能与证据已完成审查，Goal006 为限定 IPv4 TAP 场景的附条件验收，**不是生产级网关或已全面验证的 CNAT 修复**。详见 [封版记录](docs/RELEASE-v0.1.0.md)；固定快照见 [release/v0.1.0](https://github.com/oublie6/vpp-cloud-native-service-gateway/tree/release/v0.1.0)（归档分支，非 Git tag）。
 
-**当前主线（2026-12-23）**　v0.2.0 实验/学习版候选。Goal007～009 已完成控制面、独立设备协调和双节点 kind 开发验证。默认只规划，设备路径限定为独占的实验 VPP。v0.1 归档不变。
+**当前主线（2026-12-24）**　v0.2.0 实验/学习版候选暂缓封版。[Goal009 Round 2 自验](results/goal009/round2/acceptance.md) 为 FAIL。同一 UDP socket 混用 VIP 与直连 PodIP 的回包源异常可重复，双队列双 worker 另有一轮应用缺失 3.125%。默认只规划，设备路径限定为独占的实验 VPP。v0.1 归档不变。
+
+[复现和证据](results/goal009/round2/README.md) · [四路径性能与候选取舍](results/goal009/round2/performance.md) · [同端口反例](results/goal009/round2/collision.jsonl)
 
 [架构和报文路径](docs/architecture-v0.2.md) · [封版条件](docs/RELEASE-v0.2.0.md) · [演示](results/goal009/README.md) · [故障矩阵](results/goal009/acceptance.md) · [基准](docs/benchmark.md)
 
